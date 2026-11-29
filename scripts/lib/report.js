@@ -76,10 +76,30 @@ export class Report {
 
 export function describeSchemaErrors(errors = []) {
   return errors.map(error => {
-    const path = error.instancePath ? error.instancePath.replace(/^\//, '').replace(/\//g, '.') : '(根)';
-    const extra = error.params && Object.keys(error.params).length
-      ? `（${Object.entries(error.params).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(', ')}）`
+    const instancePath = error.instancePath ? error.instancePath.replace(/^\//, '').replace(/\//g, '.') : '';
+    const params = error.params || {};
+    const extra = Object.keys(params).length
+      ? `（${Object.entries(params).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(', ')}）`
       : '';
-    return `${path}: ${error.message}${extra}`;
+    let field = instancePath || '(根)';
+    let fix = '';
+
+    if (error.keyword === 'required') {
+      field = instancePath ? `${instancePath}.${params.missingProperty}` : params.missingProperty;
+      fix = `补上必填字段“${params.missingProperty}”`;
+    } else if (error.keyword === 'additionalProperties') {
+      field = instancePath ? `${instancePath}.${params.additionalProperty}` : params.additionalProperty;
+      fix = `删除字段“${params.additionalProperty}”，或检查拼写；字段清单见 content/README.md`;
+    } else if (error.keyword === 'enum') {
+      fix = `改为允许值之一：${(params.allowedValues || []).join('、')}`;
+    } else if (error.keyword === 'pattern') {
+      fix = '按字段规范修改格式（例如链接需以 http(s):// 开头）';
+    } else if (error.keyword === 'type') {
+      fix = `改为 ${params.type} 类型`;
+    } else if (error.keyword === 'minimum') {
+      fix = `改为不小于 ${params.limit} 的值`;
+    }
+
+    return { field, message: `${error.message}${extra}`, fix };
   });
 }

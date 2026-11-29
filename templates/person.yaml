@@ -25,6 +25,17 @@ start_year: 2024
 # 可选：毕业年份（status: alumni 时使用）
 # graduation_year: 2027
 
+# 可选：学位（如 Ph.D. / M.Eng.）
+# degree:
+#   en: Ph.D.
+#   zh: 博士
+
+# 可选：公开来源链接（学校主页、院系名录等）
+# source: https://...
+
+# 可选：草稿；true 时不会出现在构建结果和搜索中
+# draft: true
+
 # 可选：照片文件名，放在 assets/people/ 下；不写则自动寻找 <id>.webp/.jpg/.png，找不到显示默认头像
 # photo: <photo-file-name>.webp
 

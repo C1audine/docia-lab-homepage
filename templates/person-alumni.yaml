@@ -18,4 +18,8 @@ destination:
 #   zh: <城市，国家>
 # source: https://<公开来源链接>
 # photo: <photo-file-name>.webp
+# draft: true          # 可选：草稿不会进入构建结果
+# degree:              # 可选
+#   en: Ph.D.
+#   zh: 博士
 order: 10

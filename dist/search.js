@@ -328,12 +328,7 @@ function ensureDialog() {
   dialog.addEventListener('click', event => {
     if (event.target === dialog) closeSearch();
   });
-  dialog.addEventListener('close', () => {
-    document.body.classList.remove('search-open');
-    if (toggle) toggle.setAttribute('aria-expanded', 'false');
-    const restore = lastFocus && document.contains(lastFocus) ? lastFocus : toggle;
-    if (restore) restore.focus({preventScroll: true});
-  });
+  dialog.addEventListener('close', syncClosedState);
   closeButton.addEventListener('click', closeSearch);
   input.addEventListener('input', () => renderResults(input.value));
   input.addEventListener('keydown', event => {
@@ -381,7 +376,9 @@ function ensureDialog() {
 function openSearch() {
   ensureDialog();
   refreshChrome();
-  lastFocus = document.activeElement;
+  lastFocus = document.activeElement && document.activeElement !== document.body
+    ? document.activeElement
+    : toggle;
   if (!dialog.open) dialog.showModal();
   document.body.classList.add('search-open');
   if (toggle) toggle.setAttribute('aria-expanded', 'true');
@@ -392,6 +389,18 @@ function openSearch() {
 
 function closeSearch() {
   if (dialog && dialog.open) dialog.close();
+  // Some browsers do not fire the dialog "close" event (or fire it
+  // asynchronously), so clear the page state on every close path here.
+  syncClosedState();
+}
+
+function syncClosedState() {
+  document.body.classList.remove('search-open');
+  if (toggle) toggle.setAttribute('aria-expanded', 'false');
+  const restore = lastFocus && document.contains(lastFocus) ? lastFocus : toggle;
+  if (restore && typeof restore.focus === 'function') {
+    restore.focus({preventScroll: true});
+  }
 }
 
 function onGlobalKeydown(event) {

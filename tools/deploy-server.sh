@@ -414,6 +414,8 @@ fi
 
 WEBROOT_REAL="$(resolve_absolute_dir "$WEBROOT")"
 MARKER="${WEBROOT_REAL%/}.deployed"
+RELEASE_COMMIT="${RELEASE_COMMIT:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+RELEASE_AT="${RELEASE_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 
 webroot_has_content() {
   local first
@@ -707,6 +709,8 @@ log "准备站点目录 $WEBROOT"
 run_sudo install -d -m 0755 "$WEBROOT"
 WEBROOT_REAL="$(resolve_absolute_dir "$WEBROOT")"
 MARKER="${WEBROOT_REAL%/}.deployed"
+RELEASE_COMMIT="${RELEASE_COMMIT:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+RELEASE_AT="${RELEASE_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 
 # 创建目录后再做一次真实路径检查（防止 WEBROOT 是指向仓库的符号链接）。
 if path_within "$WEBROOT_REAL" "$ROOT"; then
@@ -738,9 +742,16 @@ if getent group www-data >/dev/null 2>&1 || dscl . -read /Groups/www-data >/dev/
   run_sudo chgrp -R www-data "$WEBROOT_REAL" || true
 fi
 
-run_sudo touch "$MARKER"
-run_sudo chmod 0644 "$MARKER"
-log "写入部署标记 $MARKER"
+if [ "$DRY_RUN" = "1" ]; then
+  log "将写入部署标记 $MARKER（commit=$RELEASE_COMMIT, at=$RELEASE_AT）"
+else
+  MARKER_TMP="$(mktemp "${TMPDIR:-/tmp}/docia-marker.XXXXXX")"
+  printf 'commit=%s\nreleased_at=%s\n' "$RELEASE_COMMIT" "$RELEASE_AT" >"$MARKER_TMP"
+  run_sudo cp "$MARKER_TMP" "$MARKER"
+  run_sudo chmod 0644 "$MARKER"
+  rm -f "$MARKER_TMP"
+  log "写入部署标记 $MARKER（commit=$RELEASE_COMMIT）"
+fi
 
 # ---- Nginx 配置 ----
 

@@ -19,5 +19,10 @@ export async function validateContent({ quiet = false } = {}) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { report } = await validateContent();
+  if (report.hasErrors) {
+    console.error(`✗ 内容校验未通过：${report.errors.length} 个错误，${report.warnings.length} 个警告`);
+  } else {
+    console.log(`✓ 内容校验通过：0 个错误，${report.warnings.length} 个警告`);
+  }
   process.exit(report.hasErrors ? 1 : 0);
 }

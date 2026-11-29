@@ -27,6 +27,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Require main branch
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "只允许从 main 发布；当前 ref 是 ${GITHUB_REF}" >&2
+            exit 1
+          fi
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -36,8 +42,15 @@ jobs:
         run: npm ci
       - name: Validate content
         run: npm run validate:content
+      - name: Run tests
+        run: npm test
       - name: Build full site
         run: npm run build
+      - name: Write release metadata
+        run: |
+          printf '{"commit":"%s","ref":"%s","released_at":"%s"}\n' \
+            "${GITHUB_SHA}" "${GITHUB_REF}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/version.json
+          cat dist/version.json
       - name: Set up SSH
         run: |
           mkdir -p ~/.ssh
@@ -50,4 +63,6 @@ jobs:
             -e "ssh -i ~/.ssh/deploy_key -p ${{ secrets.DEPLOY_PORT || '22' }}" \
             dist/ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH }}/"
       - name: Record release
-        run: echo "Released commit ${{ github.sha }} at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        run: |
+          echo "Released commit ${{ github.sha }} (${{ github.ref }}) at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "Release metadata: https://${{ secrets.DEPLOY_HOST }}/version.json"

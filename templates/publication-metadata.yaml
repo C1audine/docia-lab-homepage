@@ -14,8 +14,12 @@ members:
 research:
   - <research-id>
 
-# 可选：预印本/录用/已发表
+# 可选：预印本/录用/已发表（preprint | accepted | published）
 # status: published
+
+# 可选：关联项目 ID（P2 预留给 projects/）
+# projects:
+#   - <project-id>
 
 # 可选：补充链接（PDF/代码/项目页）
 # links:

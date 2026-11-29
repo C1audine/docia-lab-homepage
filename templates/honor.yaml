@@ -25,3 +25,5 @@ title:
 # link: https://...
 # related_publication: <citation-key>
 order: 10
+# 可选：草稿；true 时不会出现在构建结果和搜索中
+# draft: true

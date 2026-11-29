@@ -119,6 +119,11 @@ content/ + config/presentation.yaml
   相册照片缺少 alt、成员照片有多个候选、P1 字段/项目目录被忽略。
 - **Normal**：无照片显示默认头像、可选空字段隐藏。
 
+当前诊断实现：YAML 语法/重复 key 会带行号（`scripts/loaders/yaml.js` 的 `lineFromOffset`）；
+schema 错误会给出字段路径、问题说明和“修复”建议（`scripts/lib/report.js` 的
+`describeSchemaErrors()`）；`validate:content` 结束时会打印错误/警告总数。新增校验时请沿用
+同一结构，避免只返回一句无法定位的错误。
+
 ## 6. 构建与确定性
 
 `npm run build` 流程：
@@ -224,10 +229,11 @@ npm run build
 ## 11. 已知限制（P0 未做）
 
 - 前端仍是单页 hash 路由，未拆成 `src/pages/components/layouts` 组件树（P1）。
-- 搜索深链接仍使用数组索引，不是稳定内容 ID（P1）。
+- 搜索深链接仍使用数组索引，不是稳定内容 ID（P1）；右上角关闭按钮的残留样式问题已在
+  `src/search.js` 的 `closeSearch()` 中改为同步清理，待浏览器回归复测。
 - 首页不自动展示新闻、不自动选择精选论文（P1）。
 - 研究方向详情页最多挂一个交互实验；新增实验需要同时扩展 schema 枚举与 `app.js`。
 - 论文列表已支持按年份、作者、研究方向、类型筛选；BibTeX/引用复制仍未做（P1）。
-- 荣誉/相册页当前无真实数据；页面代码保留，添加记录后即可显示。
+- 荣誉已有 2 条记录、相册为 0 张照片；页面代码保留，添加记录后重新构建即可显示。
 - 项目页、CMS、Issue 表单、更多 SEO 属于 P2，未实施。
 - 生产部署仍需手动同步 `dist/`；部署入口、环境要求与回滚步骤见 [DEPLOYMENT.md](DEPLOYMENT.md)。

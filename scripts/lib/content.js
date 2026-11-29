@@ -147,8 +147,10 @@ async function loadYamlRecord(file, schemaId, report, { unknownFields, label } =
   }
   const result = await validateData(schemaId, data);
   if (!result.valid) {
-    for (const message of result.errors) {
-      report.error(`字段不符合要求：${message}`, { file: relativeToRoot(file), record: label || '' });
+    for (const detail of result.errors) {
+      report.error(`字段不符合要求：${detail.message}`, {
+        file: relativeToRoot(file), record: label || '', field: detail.field, fix: detail.fix
+      });
     }
   }
   if (unknownFields) checkUnknownFields(data, unknownFields, file, report, label);
@@ -284,8 +286,10 @@ async function loadHome(report) {
   }
   const result = await validateData('home.schema.json', data);
   if (!result.valid) {
-    for (const message of result.errors) {
-      report.error(`字段不符合要求：${message}`, { file: relativeToRoot(file), record: 'home' });
+    for (const detail of result.errors) {
+      report.error(`字段不符合要求：${detail.message}`, {
+        file: relativeToRoot(file), record: 'home', field: detail.field, fix: detail.fix
+      });
     }
   }
   checkUnknownFields(data, Object.keys(HOME_DEFAULTS), file, report, 'home', {
@@ -534,7 +538,7 @@ async function loadResearch(report) {
     if (!parsed) continue;
     const { data, sections } = parsed;
     checkBilingual(data.title, file, 'title', report, id);
-    checkBilingual(data.summary, file, 'summary', report, id);
+    checkBilingual(data.summary, file, 'summary', report, id, { optional: true });
     checkBilingual(data.question, file, 'question', report, id, { optional: true });
     const en = markdownToPlainText(sections.en, relativeToRoot(file), report);
     const zh = markdownToPlainText(sections.zh, relativeToRoot(file), report);
@@ -570,8 +574,10 @@ async function loadMarkdownRecord(file, schemaId, report, unknownFields, label) 
   if (!parsed) return null;
   const result = await validateData(schemaId, parsed.data);
   if (!result.valid) {
-    for (const message of result.errors) {
-      report.error(`字段不符合要求：${message}`, { file: relativeToRoot(file), record: label });
+    for (const detail of result.errors) {
+      report.error(`字段不符合要求：${detail.message}`, {
+        file: relativeToRoot(file), record: label, field: detail.field, fix: detail.fix
+      });
     }
   }
   checkUnknownFields(parsed.data, unknownFields, file, report, label);

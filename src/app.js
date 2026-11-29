@@ -54,7 +54,7 @@ function cards(withDemos=false){
   const demoLabel=S().researchDemo.cardJump;
   return `<div class="research-grid">${site.research.map(r=>{
     const demo=researchDemos[r.demo];
-    return `<div class="research-cell"><a href="#/research/${e(r.id)}" class="research-card">${researchArt(r.icon)}<div><h3>${e(pick(r.title))}</h3><p>${e(pick(r.short))}</p></div></a>${withDemos&&demo?`<a class="card-demo-link" href="#/research/${e(r.id)}" data-demo-jump="${e(r.id)}" aria-label="${e(demoLabel)}: ${e(pick(r.title))}">${icon('play',12)}${e(demoLabel)}</a>`:''}</div>`;
+    return `<div class="research-cell"><a href="#/research/${e(r.id)}" class="research-card">${researchArt(r.icon)}<div><h3>${e(pick(r.title))}</h3>${pick(r.short)?`<p>${e(pick(r.short))}</p>`:''}</div></a>${withDemos&&demo?`<a class="card-demo-link" href="#/research/${e(r.id)}" data-demo-jump="${e(r.id)}" aria-label="${e(demoLabel)}: ${e(pick(r.title))}">${icon('play',12)}${e(demoLabel)}</a>`:''}</div>`;
   }).join('')}</div>`;
 }
 function paper(p){return `<article class="paper-row" id="paper-${e(p.id)}"><span class="paper-year">${e(p.year)}</span><div><p class="venue">${e(p.venue)}</p><h3>${external(p.url,p.title,'paper-title')}</h3><p class="authors">${e(p.authors)}</p></div>${external(p.url,S().link.viewPaper,'paper-link')}</article>`;}
@@ -114,7 +114,7 @@ function research(detail){
   if(item){
     const demo=researchDemos[item.demo];
     const jump=demo?`<button type="button" class="jump-link" data-scroll-to="demo">${e(L.researchDemo.jump)}${icon('arrow',14)}</button>`:'';
-    return `<div class="subhead"><div class="container subhead-inner"><div><h1>${e(pick(item.title))}</h1><p>${e(pick(item.short))}</p></div>${jump}</div></div><div class="container page-body"><div class="reading"><a href="#/research" class="text-link">${e(L.link.allDirections)}</a><div class="reading-art">${researchArt(item.icon)}</div><h2>${e(pick(item.question))}</h2><p>${e(pick(item.detail))}</p><h3 class="minor-title">${e(L.heading.relatedPublication)}</h3>${site.publications.filter(p=>p.id===item.paper).map(paper).join('')}</div>${demo?`<div class="research-demo-band" id="demo">${demo.render()}</div>`:''}</div>`;
+    return `<div class="subhead"><div class="container subhead-inner"><div><h1>${e(pick(item.title))}</h1>${pick(item.short)?`<p>${e(pick(item.short))}</p>`:''}</div>${jump}</div></div><div class="container page-body"><div class="reading"><a href="#/research" class="text-link">${e(L.link.allDirections)}</a><div class="reading-art">${researchArt(item.icon)}</div><h2>${e(pick(item.question))}</h2><p>${e(pick(item.detail))}</p><h3 class="minor-title">${e(L.heading.relatedPublication)}</h3>${site.publications.filter(p=>p.id===item.paper).map(paper).join('')}</div>${demo?`<div class="research-demo-band" id="demo">${demo.render()}</div>`:''}</div>`;
   }
   return pageHead('research')+`<div class="container page-body">${cards(true)}</div>`;
 }

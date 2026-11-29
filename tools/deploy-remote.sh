@@ -676,7 +676,9 @@ log "暂存服务器脚本到 $STAGING/tools"
 rsync_to_remote "$ROOT/tools/deploy-server.sh" "$STAGING/tools" "" || die "暂存 deploy-server.sh 失败。"
 
 # 显式传递环境变量：sudo env VAR=... 不依赖 sudo -E 是否保留变量。
-ASSIGNS="WEBROOT=$(shq "$REMOTE_PATH")"
+RELEASE_COMMIT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+RELEASE_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+ASSIGNS="WEBROOT=$(shq "$REMOTE_PATH") RELEASE_COMMIT=$(shq "$RELEASE_COMMIT") RELEASE_AT=$(shq "$RELEASE_AT")"
 if [ -n "$DEPLOY_DOMAIN" ]; then
   ASSIGNS="$ASSIGNS DOMAIN=$(shq "$DEPLOY_DOMAIN")"
 fi

@@ -22,6 +22,17 @@
 - **Pull Request（PR）**：在 GitHub 上请求把修改合并进主分支。检查通过、负责人同意后才会合并。
 - **草稿**：`draft: true` 的记录不会出现在网站、搜索或首页中。
 
+### 0.1 接受邀请、登录并找到仓库
+
+1. 负责人会在 GitHub 上邀请你加入 `C1audine/docia-lab-homepage` 仓库；在邮件或 GitHub 通知里点击 **Accept invitation**。
+2. 打开 <https://github.com/C1audine/docia-lab-homepage>，用浏览器登录自己的 GitHub 账号。
+3. 没有写权限也可以先 fork；但本站推荐由负责人邀请为 **Write** 权限，直接在网页上建分支和 PR。
+4. 看到仓库右上角的 **Fork** 说明当前是只读身份；请让负责人确认邀请是否接受、权限是否生效。
+
+> 你不需要安装 Git、Node.js，也不需要登录服务器。日常更新全部在 GitHub 网页完成。
+
+---
+
 ## 1. 在 GitHub 网页上修改内容（最常用）
 
 1. 打开仓库页面，进入要修改的文件。
@@ -171,6 +182,17 @@ English text.
 
 新闻按日期倒序排列；同一天用 `order` 控制顺序。首页目前不自动展示新闻（该能力属于 P1）。
 
+### 6.1 招生/加入我们（join-us）
+
+招生信息必须由负责人确认后才能公开。文件是 `content/join-us/index.md`：
+
+1. 复制 `templates/join-us.md`，或直接编辑现有文件；
+2. 填写已确认的招生名额、要求、截止日期和联系方式；
+3. `updated` 写成确认日期 `YYYY-MM-DD`；
+4. 确认可以公开后删除 `draft: true`；只要保留草稿，页面、搜索和导航都不会出现。
+
+> 目前仓库里的 join-us 仍是草稿，正文为“待确认”，**不要**在没有负责人确认的情况下发布招生承诺。
+
 ## 7. 添加研究方向、荣誉、相册
 
 ### 研究方向
@@ -192,7 +214,7 @@ English text.
 - `date`、`title.en` 必填；
 - 获奖成员用 `recipients: [成员-id]`；校外人员/团队用 `recipient_text`；
 - 图片放到 `assets/honors/<荣誉-id>/`，`image` 写 `<荣誉-id>/<文件名>`。
-- 当前 Honors 页没有数据；添加记录后重新构建即可显示。
+- 当前已有 2 条荣誉记录；新增记录后重新构建即可显示。
 
 ### 相册
 
@@ -202,7 +224,7 @@ English text.
 - 照片放到 `assets/gallery/<相册-id>/`，`file` 写 `<相册-id>/<文件名>`；
 - 每张照片建议填写 `alt.en` / `alt.zh`；不填会用相册标题代替并给出警告；
 - `cover` 必须是 `photos` 中的一张，不写则用第一张。
-- 当前 Moments 页没有数据；添加相册后重新构建即可显示。
+- 当前相册为 0 张照片；添加相册后重新构建即可显示。
 
 ## 8. 图片：位置、命名与大小
 
@@ -253,6 +275,24 @@ contact:
 配色、导航文字、页面标题、首屏、交互实验参数不在这里，见 `config/presentation.yaml`
 （一般不需要改）。
 
+### 9.1 首页展示区块与条数
+
+编辑 `content/home.yaml`：
+
+```yaml
+research:
+  enabled: true          # 是否显示“What we study”
+selected_publications:
+  enabled: true
+  count: 2               # 首页代表性论文条数
+moments:
+  enabled: true
+  count: 3               # 首页 Life at DOCIA 相册条数
+```
+
+`latest_news`、`people`、`join_us` 属于 P1，当前构建会忽略并给出提示；在功能上线前
+**不要**把它们当成已生效开关。相册为空时，首页 Life at DOCIA 区块会自动隐藏。
+
 ## 10. 提交前自检
 
 如果本地有 Node.js 20+：
@@ -275,6 +315,17 @@ npm run dev       # 浏览器打开 http://127.0.0.1:8000
 如果没有本地环境，也可以直接提 PR，GitHub 会自动运行同样的校验；
 检查失败时按日志提示修改，不会发布到生产站点。
 
+### 10.1 查看 PR 自动检查结果
+
+PR 页面底部会出现 **Checks**（或 **All checks have passed**）。如果看到红色 ×：
+
+1. 点 **Details** 打开 `validate-content` 日志；
+2. 搜索 `[错误]`，按提示的文件、字段和“修复”建议修改；
+3. 回到 **Files changed** 继续编辑并提交，检查会自动重跑；
+4. 检查未通过时不要请负责人合并，也不会发布到生产站点。
+
+常见检查内容：内容校验、55 项测试、完整构建。日志里的路径都是仓库内相对路径。
+
 ## 11. 常见错误
 
 | 提示 | 原因 | 怎么改 |
@@ -294,6 +345,8 @@ npm run dev       # 浏览器打开 http://127.0.0.1:8000
 3. 合并到 `main`；
 4. 在本地拉取最新代码，运行 `npm ci && npm run validate:content && npm run build`；
 5. 把生成的 `dist/` 同步到现有静态服务器，并验证线上页面；
-6. 记录发布的 commit（发布记录见 `docs/DEPLOYMENT.md`）。
+6. 记录发布的 commit（发布记录见 `docs/DEPLOYMENT.md`）；
+7. 上线后在浏览器确认首页、改动的页面和搜索；把“已上线”的 commit/时间告知负责人，并请负责人在
+   `docs/DEPLOYMENT.md` 的发布记录中登记。没有确认前，不要对外宣布更新已经上线。
 
 详见 [DEPLOYMENT.md](DEPLOYMENT.md)。

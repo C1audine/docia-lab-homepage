@@ -3,9 +3,10 @@
 本文档描述 P0 版本的部署方式。站点是纯静态的 hash 路由单页应用（SPA），
 Nginx 只需把 `dist/` 当作普通文件提供，不需要 Node、PHP 或数据库。
 
-公开事实：本仓库是 docia.org 的模块化 P0 版本，站点由 Nginx 提供静态文件；
-迁移前仓库 commit 为 `a99269d`，当时线上 `dist/` 与该 commit 的构建产物逐字节一致，
-说明生产提供的就是仓库构建产物。仓库目前没有配置生产自动部署凭据/流水线。
+公开事实：本仓库是 docia.org 的模块化版本，站点由 Nginx 提供静态文件。
+迁移记录称迁移前线上 `dist/` 与 `a99269d` 的构建产物一致，但该声明没有在本次复核中
+独立验证；生产当前版本与服务器归属仍需负责人确认。仓库没有配置生产自动部署凭据/流水线，
+推送 GitHub 不会更新线上。
 
 先说明边界：**推送 GitHub 不会自动更新生产站点。** 无论是 push 还是合并 PR，
 都不会触发部署；发布必须由人显式执行下文命令（或手动触发 GitHub Actions）。
@@ -132,6 +133,22 @@ ssh/rsync，也不会构建。配置优先级：**命令行 > 环境变量 > `to
   `/var/www/docia.deployed`）。这样 Nginx 的 `root` 不会把它当静态文件暴露，
   `rsync --delete` 也只清空 `WEBROOT` 内部，不会误删标记。不要把它放进站点目录。
 
+### 5.1 发布记录与版本标识
+
+每次发布后保留可追溯的版本信息：
+
+- GitHub Actions 手动发布时，工作流只允许从 `main` 触发，并在构建后写入 `dist/version.json`
+  （包含 commit、ref、发布时间），随 `dist/` 一起同步；访问 `https://<域名>/version.json` 可核对。
+- 服务器脚本 `tools/deploy-server.sh` 会在 `<WEBROOT>.deployed` 写入 `commit=` 与
+  `released_at=`，不再写入空标记；远程脚本会把本地 commit 传过去。
+- 发布负责人应在下方“发布记录”表登记；没有登记就不算完成上线确认。
+
+| 日期（UTC+8） | commit | 发布人 | 结果/验证 | 回滚点 |
+| --- | --- | --- | --- | --- |
+| 待首次正式发布 | — | — | — | — |
+
+> 当前仓库没有实际生产发布记录；上表是模板，不要把计划中的发布填成已完成。
+
 ## 6. 更新与回滚
 
 日常更新（内容改动后）：
@@ -157,12 +174,14 @@ git checkout <上一个可用commit> && npm ci && npm run build
 ```
 
 紧急情况下可先恢复静态文件止血，再排查内容/构建问题。不要在生产目录手改
-`site.config.js` 等构建产物，下次部署会覆盖它。
+`site.config.js` 等构建产物，下次部署会覆盖它。回滚后同样登记“发布记录”表，
+写明恢复到的 commit 与备份文件位置；没有演练过的回滚不能称为“已验证”。
 
 ## 7. GitHub Actions（手动）
 
 `.github/workflows/deploy.yml` 只支持 `workflow_dispatch` 手动触发，**不会在 push
-或 PR 时自动部署**。使用前在仓库 Settings → Secrets and variables → Actions 配置：
+或 PR 时自动部署**；工作流会先拒绝非 `main` ref，再执行校验、测试、构建，并写入
+`dist/version.json`。使用前在仓库 Settings → Secrets and variables → Actions 配置：
 
 - `DEPLOY_HOST`
 - `DEPLOY_USER`

@@ -1,5 +1,10 @@
 import { parseDocument } from 'yaml';
 
+function lineFromOffset(text, offset) {
+  if (!Number.isInteger(offset) || offset < 0) return 0;
+  return text.slice(0, offset).split('\n').length;
+}
+
 export function loadYaml(text, file, report) {
   let doc;
   try {
@@ -14,7 +19,8 @@ export function loadYaml(text, file, report) {
   }
   if (doc.errors.length) {
     for (const error of doc.errors) {
-      const line = error.linePos?.[0]?.line || 0;
+      const pos = Array.isArray(error.pos) ? error.pos[0] : null;
+      const line = error.linePos?.[0]?.line || lineFromOffset(text, pos);
       report.error(`YAML 语法错误：${error.message}`, { file, line });
     }
     return null;

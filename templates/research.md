@@ -8,9 +8,10 @@ order: 10
 icon: network
 # 可选：详情页正文下方的交互实验
 # demo: network | distributed | optimizer
-summary:
-  en: <One-sentence summary shown on cards.>
-  zh: <卡片上显示的一句话介绍。>
+# 可选：卡片上的一句话介绍；不写则卡片不显示摘要行
+# summary:
+#   en: <One-sentence summary shown on cards.>
+#   zh: <卡片上显示的一句话介绍。>
 question:
   en: <The question this direction asks.>
   zh: <该方向关注的问题。>

@@ -10,27 +10,38 @@
 > 部署与回滚 → [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 > 迁移记录 → [docs/MIGRATION-REPORT.md](docs/MIGRATION-REPORT.md)
 
-## 版本变化（相对上一版 GitHub main）
+## 当前版本状态（2026-11 复核）
 
-本分支（`modularization-p0`，在 P0 提交 `d0162d3` 基础上完成部署脚本与文档修订）相对上一版 GitHub `main`（`a99269d`）的主要变化：
+当前默认分支是 `main`，复核基线 `2a6cdfb`。`modularization-p0` 分支已落后 `main` 8 个提交，
+不再作为开发/发布分支。
 
-| 方面 | 上一版 main（a99269d） | 本版本 P0 提交（d0162d3） |
+| 指标 | 当前值 |
+| --- | --- |
+| 跟踪文件 | 148 个（`git ls-files`） |
+| `dist/` 公开文件 | 24 个（被提交，供 Nginx 直接提供） |
+| 测试 | `npm test` 共 55 项 |
+| 内容 | 成员 12（6 在职 / 6 校友）· 论文 34 · 研究方向 3 · 新闻 8 · 荣誉 2 · 相册照片 0 |
+| 校验 | `npm run validate:content`：0 错误 / 11 警告（8 位成员缺中文名、3 位校友缺毕业年份，待内容负责人确认） |
+| 构建 | `npm run build` 生成 24 个文件；连续构建逐字节一致 |
+
+P0 的内容拆分、BibTeX、校验、兼容构建、模板、文档、CI 已落地，但按需求文档 §12.4 的 DoD
+仍不能宣布“P0 完成”：发布版本标识、生产发布/回滚演练、真实荣誉相册数据、非技术维护者
+GitHub 网页演练尚未闭环。P1 仅论文筛选/统计已完成；BibTeX 复制、跨页关联、首页新展示区、
+前端拆分仍未做。详细差距、任务与排期见 [docs/UPDATE-PLAN.md](docs/UPDATE-PLAN.md)。
+
+## 我想做什么 → 改哪里
+
+| 我想…… | 先看 | 改这里 |
 | --- | --- | --- |
-| 仓库规模 | 25 个跟踪文件：README、`dist/`、`tools/` | P0 提交 `d0162d3` 时 118 个跟踪文件；相对 main 103 个文件变化（95 新增 / 2 删除 / 6 修改），+9032/−775 行。本次推送另含部署脚本与配置示例（2 个新增文件）及文档修订，跟踪文件为 120 |
-| 新增目录 | — | `content/` `config/` `assets/` `src/` `scripts/` `schemas/` `templates/` `docs/` `test/` `.github/workflows/` |
-| 内容维护 | 手改 `dist/site.config.js` | 只改 `content/`（YAML / Markdown / BibTeX）与 `config/presentation.yaml`；论文题录改用 BibTeX |
-| 校验 | 无 | JSON Schema + 引用/日期/图片/ID 校验，`npm run validate:content` |
-| 构建 | 无构建步骤，`dist/` 即手写源文件 | `npm run build` 校验后在临时目录构建并原子替换 `dist/`；失败保留上一次可用版本 |
-| 兼容层 | 无 | `dist/site.config.js` 自动生成（顶部 `AUTO-GENERATED`），旧前端只做最小改动 |
-| 测试与 CI | 无 | 15 个 `node --test` 测试；`validate-content.yml` 跑校验/测试/构建；`deploy.yml` 手动部署 |
-| 部署 | 单个一键部署脚本 | 可移植 `tools/deploy-server.sh`（相对路径 / `DRY_RUN` / `--help`）+ 开发机 `tools/deploy-remote.sh` + `deploy.env` |
-| 文档 | 仅 README | README + 4 份中文文档 + 9 类内容模板；敏感主机信息已移除 |
-
-补充：
-
-- `dist/` 从“可直接编辑的源文件”变为构建产物（20 个文件，仍提交供静态服务器直接提供），不要手改。
-- 前端页面、路由、CSS、搜索与交互实验算法没有重写；数据入口仍是旧的 `site` 对象，由兼容层生成。
-- 公开记录数量未变：2 位成员、3 篇论文、3 个研究方向、4 条新闻。
+| 加/改成员、毕业、照片 | [USER-GUIDE §2–§4](docs/USER-GUIDE.md) | `content/people/<id>.yaml`、`assets/people/` |
+| 导入论文、改精选/成员/方向 | [USER-GUIDE §5](docs/USER-GUIDE.md) | `content/publications/publications.bib`、`metadata/<引用键>.yaml` |
+| 加新闻、荣誉、相册 | [USER-GUIDE §6–§7](docs/USER-GUIDE.md) | `content/news/`、`content/honors/`、`content/gallery/` |
+| 加研究方向/交互实验 | [USER-GUIDE §7](docs/USER-GUIDE.md) | `content/research/<id>.md` |
+| 改站点名/联系方式 | [USER-GUIDE §9](docs/USER-GUIDE.md) | `content/site.yaml` |
+| 改首页展示区块/条数 | [USER-GUIDE §9.1](docs/USER-GUIDE.md) | `content/home.yaml` |
+| 改导航/配色/首屏 | [DEVELOPER-GUIDE](docs/DEVELOPER-GUIDE.md) | `config/presentation.yaml` |
+| 改页面/样式/搜索逻辑 | [DEVELOPER-GUIDE](docs/DEVELOPER-GUIDE.md) | `src/`；不要改 `dist/` |
+| 发布上线/回滚 | [DEPLOYMENT](docs/DEPLOYMENT.md) | 手动构建后同步 `dist/`；仓库没有自动发布 |
 
 ## 目录结构
 
@@ -113,7 +124,7 @@ npm run dev            # 本地预览 http://127.0.0.1:8000
 ## 部署
 
 站点是 `https://docia.org` 的静态 Nginx 站点，只需要静态文件服务器。
-**推送 GitHub 不会自动更新生产站点；每次上线都要手动构建并发布。**
+**推送 GitHub 不会自动更新生产站点；每次上线都要手动构建并发布。**（发布前先确认 `main` 已合并、校验通过。）
 
 ### 方式一：在服务器上部署
 
@@ -162,10 +173,11 @@ cp tools/deploy.env.example tools/deploy.env   # 填主机/用户/目录；该�
 
 ## 迁移状态
 
-P0（内容层拆分、BibTeX、校验、兼容构建、模板、文档、CI）已落地。P1 中的论文列表筛选
-（年份、作者、研究方向、类型，选项由内容自动生成）已完成。P1/P2 其余项（BibTeX 引用复制、
-跨页关联展示、前端组件拆分、首页自动复用新闻、CMS、项目页、更多 SEO）尚未实施。
-对照验收标准的结果与已知差异见 [docs/MIGRATION-REPORT.md](docs/MIGRATION-REPORT.md)。
+P0（内容层拆分、BibTeX、校验、兼容构建、模板、文档、CI）主体已落地，但 DoD 未闭环；
+P1 仅论文列表筛选（年份、作者、研究方向、类型，选项由内容自动生成）与统计已完成。
+P1/P2 其余项（BibTeX 引用复制、跨页关联展示、前端组件拆分、首页自动复用新闻、CMS、
+项目页、更多 SEO）尚未实施。对照验收标准、差距与后续任务见
+[docs/MIGRATION-REPORT.md](docs/MIGRATION-REPORT.md) 与 [docs/UPDATE-PLAN.md](docs/UPDATE-PLAN.md)。
 
 ## 文档索引
 
@@ -173,8 +185,9 @@ P0（内容层拆分、BibTeX、校验、兼容构建、模板、文档、CI）�
 | --- | --- | --- |
 | [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | 日常维护人员 | GitHub 网页改内容、成员/论文/新闻/图片、常见错误 |
 | [docs/DEVELOPER-GUIDE.md](docs/DEVELOPER-GUIDE.md) | 开发者 | 架构、数据流、校验、构建、兼容层、扩展指引 |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 发布负责人 | 生产环境、两种部署方式、回滚、Actions Secrets |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 发布负责人 | 生产环境、三种部署方式、回滚、Actions Secrets |
 | [docs/MIGRATION-REPORT.md](docs/MIGRATION-REPORT.md) | 迁移评审 | P0 验收对照、验证记录、遗留差异 |
+| [docs/UPDATE-PLAN.md](docs/UPDATE-PLAN.md) | 计划/评审 | 本轮范围、已完成项、未闭环 P0 与下一轮建议 |
 | [content/README.md](content/README.md)、[templates/](templates/) | 内容维护 | 内容目录速查、三条通用规则与可复制模板 |
 
 ## 许可
