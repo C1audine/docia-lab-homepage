@@ -1,11 +1,11 @@
-# DOCIA 网站更新计划（v2 执行版）
+# DOCIA 网站更新计划（v2.1 执行版）
 
 > 依据：`DOCIA_Website_Modularization_Requirements` v1.0
 > 代码基线：`main` @ `2a6cdfb`（复核时与 `origin/main` 一致）
 > 修订日期：2026-11-29
-> 文档状态：本轮执行记录 + 后续建议；改动尚未提交，待复核后决定 commit
-> 范围调整：按用户 2026-11-29 决定，**取消 P0-01 姓名启发式改造与 P0-02 站内 PDF**，
-> **M1 数据契约/关联整体暂不执行**，首页新增开关保持关闭；本轮只做代码与文档可完成项。
+> 文档状态：本轮执行记录 + 后续建议
+> 范围调整：按用户 2026-11-29 决定，**M1 数据契约/关联整体暂不执行**，首页新增开关保持关闭，
+> 只做代码与文档可完成项；同日追加决定**删除姓名启发式与站内 PDF 占位**（v2.1，见 §3.7）。
 
 ---
 
@@ -22,8 +22,10 @@
 | 模板与 schema（P0-08） | 已补 person/alumni/honor/gallery/publication-metadata 的可选字段 |
 | 发布可追溯（P0-09 代码侧） | 已加 `main` 限制、`npm test`、`dist/version.json`、部署标记写 commit/时间；**未实际发布** |
 | 测试与构建 | `npm test` 55 项通过；`validate:content` 0 error / 11 warning；`build` 生成 24 文件 |
+| 姓名启发式（v2.1 追加） | **已删除**：成员关联只来自显式 `metadata members`；论文筛选“成员”选项缩为 metadata 声明者（当前仅 Jie Lu） |
+| 站内 PDF 占位（v2.1 追加） | **已删除**：`assets/documents/` 占位目录移除；`links.pdf` 仍仅接受外部 URL |
 | P0 是否可宣布完成 | **否**。按 §12.4 DoD 仍为 2 满足 / 3 部分 / 2 未满足；缺发布/回滚演练、真实相册、非技术维护者演练 |
-| 本轮取消/暂缓 | 姓名启发式保留现状；站内 PDF 不支持；M1 关联/索引/首页新展示区不做；11 条 warning 待内容确认 |
+| 本轮取消/暂缓 | M1 关联/索引/首页新展示区不做；11 条 warning 待内容确认 |
 | 下一步 | 实验室确认内容与发布权限后，执行“未闭环 P0”清单；P1/P2 另行立项 |
 
 ---
@@ -32,14 +34,21 @@
 
 ### 1.1 用户决定（2026-11-29）
 
-用户原话：
+第一轮决定（收尾范围）：
 
 > “那按照你说的先收尾，然后数据契约与关联就先不用执行，开关也先关闭，PDF 跟名字启发式关联也可以取消。”
 
 随后确认：
 
-1. **名字启发式：保留现状，取消这项改造**（继续按姓名猜测成员关联，不删除现有行为）；
+1. 名字启发式当时选择保留现状、取消改造；
 2. **本轮范围：代码 + 文档可完成项**（不做全量 P0；内容确认、真实素材、生产发布/回滚演练留待实验室）。
+
+第二轮追加决定（同日晚，删除改造）：
+
+> “你把站内 PDF 的模块和姓名启发式的模块给删除吧，这两个改造感觉暂时也没有用，
+> 然后完成后再用 computer use 检查一下，如果检查通过的话，提交到 GitHub 仓库中”
+
+执行：删除姓名启发式（见 §3.7）与 `assets/documents/` 占位；浏览器检查通过后提交推送。
 
 ### 1.2 本轮做 / 不做
 
@@ -54,8 +63,8 @@
 | P0-08 模板与 schema 对齐 | 已做 |
 | P0-09 发布版本标识/ref 限制 | 代码侧已做；未实操发布 |
 | P0-10 仓库卫生 | 部分：文档/链接/旧分支说明；LICENSE、tag、PR 模板未做 |
-| P0-01 姓名启发式成员关联 | **取消改造，保留现状** |
-| P0-02 站内 PDF | **取消** |
+| P0-01 姓名启发式成员关联 | **已删除（v2.1）**：成员关联只来自显式 metadata |
+| P0-02 站内 PDF 占位 | **已删除（v2.1）**：`assets/documents/` 移除；`links.pdf` 仅外部 URL |
 | P0-11 11 条 warning | 暂缓，需内容负责人确认 8 个中文名、3 个毕业年份 |
 | P0-12 真实荣誉/相册 + 全量回归 | 暂缓，需素材与权限 |
 | M1 数据契约与关联（索引、首页、新闻标题、角色分组） | **整体不执行** |
@@ -172,14 +181,38 @@
 
 > 未做：真实生产发布、GitHub Actions 运行、回滚演练；因此 AC-15/AC-16 不能算通过。
 
+### 3.7 删除姓名启发式与站内 PDF 占位（v2.1 追加）
+
+按用户追加决定执行，两部分都属“删除改造”而非新功能：
+
+**姓名启发式（迁移期临时实现）**
+
+- `scripts/adapters/legacy-config.js`：删除 `buildMemberIndex` / `matchMember` /
+  `personNameKey` / `authorNameKey` / `normalizeNameTokens` 五个函数（原 90-130 行）；
+  `toLegacyPublication()` 不再接收索引参数，`authorList` 只含 `{ name }`，
+  `members` 只输出 metadata 显式列表（不再并入姓名匹配结果）；
+- 行为变化：论文筛选“成员”选项从“全部 12 人（启发式覆盖）”缩为“metadata 显式声明的成员”
+  （当前仅 Jie Lu，3 篇 metadata）；“合作者”选项将包含全部作者名（含 J. Lu 本人也按作者名列出）；
+  页面渲染不变（`app.js` 的论文卡片只用 `authors` 字符串，不用 `author.member`）；
+- `test/content.test.js`：原“覆盖全部 12 人”测试改为反向断言——`authorList` 全部不带
+  `member` 键、`members` 并集 = `['jie-lu']`；同名歧义测试改为“成员关联只由 metadata 显式
+  决定，不按姓名匹配”；
+- 符合需求 §5.4.2“不得仅按姓名自动认定”（原为用户批准的偏差，本轮消除）。
+
+**站内 PDF 占位**
+
+- 删除 `assets/documents/`（仅 `.gitkeep`，无真实文件、构建不引用）；
+- `assets/README.md` 移除对应目录行；
+- `links.pdf` 字段与 schema `^(https?://)` 约束保留：论文 PDF 一律外链（出版社/预印本）。
+
 ---
 
 ## 4. 明确取消或暂缓
 
 | 项 | 处置 | 说明 |
 |---|---|---|
-| P0-01 姓名启发式成员关联 | 保留现状 | 用户决定不改；31/34 篇论文仍由姓名匹配成员，显式 metadata 只覆盖 3 篇；后续如要做，需内容负责人确认作者映射 |
-| P0-02 站内 PDF | 取消 | `links.pdf` 仍只接受 http(s)；站内 PDF 不支持、不校验、不复制 |
+| P0-01 姓名启发式成员关联 | **已删除** | v2.1 追加决定；成员关联只来自 metadata 显式 ID；论文筛选成员选项缩为 Jie Lu；后续要恢复关联就补 metadata |
+| P0-02 站内 PDF 占位 | **已删除** | v2.1 追加决定；`assets/documents/` 移除；`links.pdf` 仍只接受 http(s)；论文 PDF 一律外链 |
 | M1-01 反向索引 | 暂缓 | `content.js` 已生成 indexes，但适配器不输出；研究详情仍只显示第一篇 |
 | M1-02 首页 latest_news/people/join_us | 暂缓 | `home.yaml`/schema 不接受新键；开关保持现状，不新增 |
 | M1-03 关联数据补全 | 暂缓 | 论文 research 关联仍 3 篇；新闻/荣誉关联不展示 |
@@ -316,7 +349,7 @@
 | 搜索修复只手工复测，无自动化 | 后续改动可能回归 | 下一轮加 Playwright；本次保留浏览器证据 |
 | 发布代码未实际运行 | `version.json`/marker 可能有环境差异 | 先在测试目录 dry-run/预发，再正式发布 |
 | 11 条 warning 长期存在 | 中文页回退、校友年份空 | 列入内容确认清单；不阻塞构建 |
-| 姓名启发式保留 | 作者同名/缩写会误关联 | 已记录为用户决定；metadata 覆盖的 3 篇以显式为准 |
+| 姓名启发式已删除 | 论文筛选“成员”选项缩为 metadata 声明者（当前仅 Jie Lu） | 符合需求“不得仅按姓名认定”；需要关联时补 metadata 即可 |
 | dist 被跟踪 | 发布可能用旧 dist | 发布前必须重新构建；CI 已校验/构建；后续可评估漂移检查 |
 | `config/presentation.yaml` 仍是配置例外 | 导航/配色/SEO 未纳入 content 契约 | 在开发指南标注为例外；P2 再评估 |
 | 首页/新闻标题未展示 | 内容字段被适配器丢弃 | 属 M1，本轮不做；文档已记录 |
@@ -326,7 +359,7 @@
 ## 10. 需要实验室确认
 
 1. 8 位成员中文名、3 位校友毕业年份；
-2. 34 篇论文的作者-成员显式映射是否要补（当前保留姓名启发式）；
+2. 34 篇论文的作者-成员显式映射是否要补（启发式已删除，当前仅 3 篇 metadata 声明 members=[jie-lu]；补齐后“成员”筛选恢复覆盖面）；
 3. 荣誉 2 条是否准确，相册是否提供素材；
 4. 新闻真实日期是否替换占位日期（当前多为 `YYYY-01-01`）；
 5. join-us 是否上线、招生文案是否确认；
@@ -340,15 +373,18 @@
 
 ### 11.1 改动文件
 
-- 代码：`src/search.js`、`src/app.js`、`scripts/loaders/yaml.js`、`scripts/lib/report.js`、
-  `scripts/lib/content.js`、`scripts/validate-content.js`、`schemas/research.schema.json`；
-- 测试：`test/diagnostics.test.js`（新增）；
+- 代码：`src/search.js`、`src/app.js`、`scripts/adapters/legacy-config.js`（删除启发式五个函数）、
+  `scripts/loaders/yaml.js`、`scripts/lib/report.js`、`scripts/lib/content.js`、
+  `scripts/validate-content.js`、`schemas/research.schema.json`；
+- 测试：`test/diagnostics.test.js`（新增）、`test/content.test.js`（两处启发式断言改写）；
 - 模板：`templates/person.yaml`、`templates/person-alumni.yaml`、`templates/honor.yaml`、
   `templates/gallery.yaml`、`templates/publication-metadata.yaml`、`templates/research.md`；
 - 文档：`README.md`、`docs/USER-GUIDE.md`、`docs/MIGRATION-REPORT.md`、
   `docs/DEVELOPER-GUIDE.md`、`docs/DEPLOYMENT.md`、本文件；
+- 资产：删除 `assets/documents/`（仅 `.gitkeep`）、`assets/README.md` 移除该目录行；
 - 发布：`.github/workflows/deploy.yml`、`tools/deploy-server.sh`、`tools/deploy-remote.sh`；
-- 构建产物：`dist/app.js`、`dist/search.js`（由 `npm run build` 重新生成）。
+- 构建产物：`dist/app.js`、`dist/search.js`、`dist/site.config.js`（启发式删除后
+  `members`/`authorList` 收敛，由 `npm run build` 重新生成）。
 
 ### 11.2 验证命令与结果
 
@@ -383,6 +419,7 @@ npm run build
 |---|---|---|
 | 2026-11-29 | v1 | 基于需求文档与三份审计报告的首版计划（M0–M4） |
 | 2026-11-29 | v2 | 按用户决定缩小范围：取消 P0-01/P0-02、暂缓 M1；记录本轮代码/文档收尾、测试与构建结果；保留未闭环项与下一轮建议 |
+| 2026-11-29 | v2.1 | 按用户追加决定：删除姓名启发式（legacy-config.js 及相关测试、文档）与 `assets/documents/` 站内 PDF 占位；记录行为变化与提交 |
 
 ---
 

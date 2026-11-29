@@ -8,7 +8,6 @@ const DEFAULT_WEBSITE_LABEL = { en: 'Personal website', zh: '个人主页' };
 export function toLegacySite(model) {
   const { site, presentation, home, public: content } = model;
   const contact = buildContact(site.contact);
-  const memberIndex = buildMemberIndex(content.people);
 
   return {
     brand: site.name,
@@ -30,7 +29,7 @@ export function toLegacySite(model) {
       detail: item.detail,
       paper: item.paper || ''
     })),
-    publications: content.publications.map(entry => toLegacyPublication(entry, memberIndex)),
+    publications: content.publications.map(entry => toLegacyPublication(entry)),
     people: content.people
       .filter(person => person.status === 'current')
       .map(person => toLegacyPerson(person, site)),
@@ -63,14 +62,10 @@ export function toLegacySite(model) {
   };
 }
 
-function toLegacyPublication(entry, memberIndex) {
-  const authorList = (entry.authorNames || []).map(name => {
-    const author = { name: formatAuthorName(name) };
-    const member = matchMember(name, memberIndex);
-    if (member) author.member = member;
-    return author;
-  });
-  const heuristicMembers = authorList.map(author => author.member).filter(Boolean);
+// 论文与成员的关联只来自 metadata 的显式 members 列表，不做姓名猜测；
+// 作者名按 BibTeX 顺序原样输出，供前端筛选“合作者”使用。
+function toLegacyPublication(entry) {
+  const authorList = (entry.authorNames || []).map(name => ({ name: formatAuthorName(name) }));
   const explicitMembers = Array.isArray(entry.members) ? entry.members : [];
   return {
     id: entry.key,
@@ -82,51 +77,9 @@ function toLegacyPublication(entry, memberIndex) {
     selected: entry.selected === true,
     kind: entry.type,
     research: Array.isArray(entry.researchIds) ? entry.researchIds : [],
-    members: [...new Set([...explicitMembers, ...heuristicMembers])],
+    members: explicitMembers,
     authorList
   };
-}
-
-// 按英文名建立“首字母 + 姓氏”索引，覆盖全部公开成员（含校友）。
-// 同一键对应多个成员时视为歧义，存 null，宁可漏配也不猜测。
-function buildMemberIndex(people) {
-  const index = new Map();
-  for (const person of people) {
-    const key = personNameKey(person.name?.en);
-    if (!key) continue;
-    index.set(key, index.has(key) ? null : person.id);
-  }
-  return index;
-}
-
-function matchMember(name, memberIndex) {
-  const key = authorNameKey(name);
-  return key ? memberIndex.get(key) || '' : '';
-}
-
-function personNameKey(englishName) {
-  const tokens = normalizeNameTokens(englishName);
-  if (!tokens.length) return '';
-  return `${tokens[0][0]}-${tokens[tokens.length - 1]}`;
-}
-
-function authorNameKey(name) {
-  if (!name || typeof name !== 'object') return '';
-  const firstTokens = normalizeNameTokens(name.firstName);
-  const lastTokens = normalizeNameTokens(name.lastName);
-  if (!firstTokens.length || !lastTokens.length) return '';
-  return `${firstTokens[0][0]}-${lastTokens[lastTokens.length - 1]}`;
-}
-
-function normalizeNameTokens(value) {
-  return String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .split(' ')
-    .filter(Boolean);
 }
 
 function toLegacyPerson(person, site) {

@@ -149,8 +149,8 @@ schema 错误会给出字段路径、问题说明和“修复”建议（`script
 - `publications[].selected`：新增字段，首页据此筛选精选论文；
 - `publications[].kind` / `research` / `members` / `authorList`：论文筛选用结构化字段。
   `kind` 是 BibTeX 类型，`research` 是研究方向 ID 数组，`members` 是本站成员 ID
-  （metadata 显式声明与作者匹配结果的并集），`authorList` 按 BibTeX 顺序给出
-  `{name, member?}`；`member` 通过“姓 + 名首字母”与全部人物（含校友）匹配，重名时不猜。
+  （仅来自 metadata 的显式声明，不做姓名猜测），`authorList` 按 BibTeX 顺序给出
+  `{name}`；需要成员关联时在 `metadata/<引用键>.yaml` 的 `members` 里显式声明。
 - `people[].name` / `alumni[].name`：从字符串变为 `{en, zh}`，由 `app.js` 的 `pick()` 读取。
 
 `src/app.js` 的改动保持最小：

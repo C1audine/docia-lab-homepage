@@ -267,18 +267,13 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "zhicheng-deng",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "Z. Deng",
-          "member": "zhicheng-deng"
+          "name": "Z. Deng"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -292,28 +287,19 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "zixuan-liu",
-        "xuyang-wu",
-        "dandan-wang",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "Z. Liu",
-          "member": "zixuan-liu"
+          "name": "Z. Liu"
         },
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "D. Wang",
-          "member": "dandan-wang"
+          "name": "D. Wang"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -327,18 +313,13 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "zichong-ou",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "Z. Ou",
-          "member": "zichong-ou"
+          "name": "Z. Ou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -352,28 +333,19 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "dandan-wang",
-        "xuyang-wu",
-        "zichong-ou",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "D. Wang",
-          "member": "dandan-wang"
+          "name": "D. Wang"
         },
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "Z. Ou",
-          "member": "zichong-ou"
+          "name": "Z. Ou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -387,23 +359,16 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "zhicheng-deng",
-        "xuyang-wu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "Z. Deng",
-          "member": "zhicheng-deng"
+          "name": "Z. Deng"
         },
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -417,23 +382,16 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "daokuan-zhu",
-        "tianqi-xu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "D. Zhu",
-          "member": "daokuan-zhu"
+          "name": "D. Zhu"
         },
         {
-          "name": "T. Xu",
-          "member": "tianqi-xu"
+          "name": "T. Xu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -447,10 +405,7 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "zichong-ou",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
           "name": "B. Hu"
@@ -459,15 +414,13 @@ export const site = {
           "name": "X. Song"
         },
         {
-          "name": "Z. Ou",
-          "member": "zichong-ou"
+          "name": "Z. Ou"
         },
         {
           "name": "X. Liu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -481,28 +434,19 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "zichong-ou",
-        "chenyang-qiu",
-        "dandan-wang",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "Z. Ou",
-          "member": "zichong-ou"
+          "name": "Z. Ou"
         },
         {
-          "name": "C. Qiu",
-          "member": "chenyang-qiu"
+          "name": "C. Qiu"
         },
         {
-          "name": "D. Wang",
-          "member": "dandan-wang"
+          "name": "D. Wang"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -516,29 +460,22 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "dandan-wang",
-        "chenyang-qiu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "D. Wang",
-          "member": "dandan-wang"
+          "name": "D. Wang"
         },
         {
           "name": "H. Zhu"
         },
         {
-          "name": "C. Qiu",
-          "member": "chenyang-qiu"
+          "name": "C. Qiu"
         },
         {
           "name": "Y. Zhou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -552,23 +489,16 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "chengan-wang",
-        "zichong-ou",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "C. Wang",
-          "member": "chengan-wang"
+          "name": "C. Wang"
         },
         {
-          "name": "Z. Ou",
-          "member": "zichong-ou"
+          "name": "Z. Ou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -585,25 +515,20 @@ export const site = {
         "optimization-algorithms"
       ],
       "members": [
-        "jie-lu",
-        "chenyang-qiu",
-        "zichong-ou"
+        "jie-lu"
       ],
       "authorList": [
         {
-          "name": "C. Qiu",
-          "member": "chenyang-qiu"
+          "name": "C. Qiu"
         },
         {
           "name": "S. Zhu"
         },
         {
-          "name": "Z. Ou",
-          "member": "zichong-ou"
+          "name": "Z. Ou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -620,22 +545,17 @@ export const site = {
         "distributed-optimization"
       ],
       "members": [
-        "jie-lu",
-        "xuyang-wu",
-        "he-wang"
+        "jie-lu"
       ],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "H. Wang",
-          "member": "he-wang"
+          "name": "H. Wang"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -649,28 +569,19 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "dandan-wang",
-        "daokuan-zhu",
-        "zichong-ou",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "D. Wang",
-          "member": "dandan-wang"
+          "name": "D. Wang"
         },
         {
-          "name": "D. Zhu",
-          "member": "daokuan-zhu"
+          "name": "D. Zhu"
         },
         {
-          "name": "Z. Ou",
-          "member": "zichong-ou"
+          "name": "Z. Ou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -684,26 +595,19 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "dandan-wang",
-        "daokuan-zhu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "D. Wang",
-          "member": "dandan-wang"
+          "name": "D. Wang"
         },
         {
-          "name": "D. Zhu",
-          "member": "daokuan-zhu"
+          "name": "D. Zhu"
         },
         {
           "name": "K. C. Sou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -717,21 +621,16 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "xuyang-wu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
           "name": "K. C. Sou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -745,18 +644,13 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "xuyang-wu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -770,9 +664,7 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
           "name": "L. Gao"
@@ -784,8 +676,7 @@ export const site = {
           "name": "X. Liu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -799,16 +690,13 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
           "name": "K. C. Sou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -825,22 +713,17 @@ export const site = {
         "multi-agent-control"
       ],
       "members": [
-        "jie-lu",
-        "xuyang-wu",
-        "zhihai-qu"
+        "jie-lu"
       ],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "Z. Qu",
-          "member": "zhihai-qu"
+          "name": "Z. Qu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -854,14 +737,10 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "he-wang",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "H. Wang",
-          "member": "he-wang"
+          "name": "H. Wang"
         },
         {
           "name": "Y. Shen"
@@ -879,8 +758,7 @@ export const site = {
           "name": "K. B. Letaief"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -894,31 +772,22 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "zhihai-qu",
-        "xuyang-wu",
-        "he-wang",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
           "name": "H. Wei"
         },
         {
-          "name": "Z. Qu",
-          "member": "zhihai-qu"
+          "name": "Z. Qu"
         },
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "H. Wang",
-          "member": "he-wang"
+          "name": "H. Wang"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -932,18 +801,13 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "he-wang",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "H. Wang",
-          "member": "he-wang"
+          "name": "H. Wang"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -957,18 +821,13 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "xuyang-wu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -982,23 +841,16 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "xuyang-wu",
-        "he-wang",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "H. Wang",
-          "member": "he-wang"
+          "name": "H. Wang"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -1012,23 +864,16 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "zhihai-qu",
-        "xuyang-wu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "Z. Qu",
-          "member": "zhihai-qu"
+          "name": "Z. Qu"
         },
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -1042,18 +887,13 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "xuyang-wu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -1067,18 +907,13 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "xuyang-wu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -1092,13 +927,10 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         },
         {
           "name": "C. Y. Tang"
@@ -1115,31 +947,22 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "zhihai-qu",
-        "xuyang-wu",
-        "he-wang",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
           "name": "H. Wei"
         },
         {
-          "name": "Z. Qu",
-          "member": "zhihai-qu"
+          "name": "Z. Qu"
         },
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "H. Wang",
-          "member": "he-wang"
+          "name": "H. Wang"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -1153,21 +976,16 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "xuyang-wu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
           "name": "K. C. Sou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -1181,16 +999,13 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
           "name": "K. C. Sou"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -1204,18 +1019,13 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "xuyang-wu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -1229,18 +1039,13 @@ export const site = {
       "selected": false,
       "kind": "inproceedings",
       "research": [],
-      "members": [
-        "xuyang-wu",
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
-          "name": "X. Wu",
-          "member": "xuyang-wu"
+          "name": "X. Wu"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         }
       ]
     },
@@ -1254,16 +1059,13 @@ export const site = {
       "selected": false,
       "kind": "article",
       "research": [],
-      "members": [
-        "jie-lu"
-      ],
+      "members": [],
       "authorList": [
         {
           "name": "T. Yang"
         },
         {
-          "name": "J. Lu",
-          "member": "jie-lu"
+          "name": "J. Lu"
         },
         {
           "name": "D. Wu"
