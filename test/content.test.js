@@ -144,24 +144,21 @@ test('论文 kind 是 BibTeX 类型的子集且包含会议论文', () => {
   assert.ok(legacy.publications.some(item => item.kind === 'inproceedings'), '缺少会议论文');
 });
 
-test('论文成员只来自显式 metadata，不按姓名猜测', () => {
+test('作者按首字母加姓氏匹配到成员并覆盖全部 12 人', () => {
   const legacy = toLegacySite(model);
   const byId = new Map(legacy.publications.map(item => [item.id, item]));
   const stochastic = byId.get('stochastic');
   assert.deepEqual(
     stochastic.authorList.find(author => author.name === 'J. Lu'),
-    { name: 'J. Lu' }
+    { name: 'J. Lu', member: 'jie-lu' }
   );
-  for (const item of legacy.publications) {
-    for (const author of item.authorList) {
-      assert.equal('member' in author, false, `${item.id} 的作者不应带 member 标记`);
-    }
-  }
-  const memberIds = new Set(legacy.publications.flatMap(item => item.members));
-  assert.deepEqual([...memberIds], ['jie-lu']);
+  const matchedIds = new Set(
+    legacy.publications.flatMap(item => item.authorList.map(author => author.member).filter(Boolean))
+  );
+  assert.deepEqual([...matchedIds].sort(), model.public.people.map(person => person.id).sort());
 });
 
-test('成员关联只由 metadata 显式决定，不按姓名匹配', () => {
+test('同名键有歧义时不猜测作者成员', () => {
   const person = (id, en, status) => ({
     id,
     name: { en, zh: en },
@@ -215,6 +212,6 @@ test('成员关联只由 metadata 显式决定，不按姓名匹配', () => {
   };
   const [item] = toLegacySite(miniModel).publications;
   assert.deepEqual(item.authorList[0], { name: 'J. Lu' });
-  assert.deepEqual(item.authorList[1], { name: 'X. Wu' });
-  assert.deepEqual(item.members, ['jie-lu']);
+  assert.deepEqual(item.authorList[1], { name: 'X. Wu', member: 'xuyang-wu' });
+  assert.deepEqual(item.members, ['jie-lu', 'xuyang-wu']);
 });

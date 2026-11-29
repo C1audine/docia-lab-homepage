@@ -1,11 +1,12 @@
-# DOCIA 网站更新计划（v2.1 执行版）
+# DOCIA 网站更新计划（v2.2 执行版）
 
 > 依据：`DOCIA_Website_Modularization_Requirements` v1.0
 > 代码基线：`main` @ `2a6cdfb`（复核时与 `origin/main` 一致）
 > 修订日期：2026-11-29
 > 文档状态：本轮执行记录 + 后续建议
 > 范围调整：按用户 2026-11-29 决定，**M1 数据契约/关联整体暂不执行**，首页新增开关保持关闭，
-> 只做代码与文档可完成项；同日追加决定**删除姓名启发式与站内 PDF 占位**（v2.1，见 §3.7）。
+> 只做代码与文档可完成项；同日追加：删除姓名启发式与站内 PDF 占位（v2.1），随后又按用户
+> 决定**恢复姓名启发式运行**（v2.2，metadata 显式优先），站内 PDF 占位保持删除（见 §3.7）。
 
 ---
 
@@ -22,8 +23,8 @@
 | 模板与 schema（P0-08） | 已补 person/alumni/honor/gallery/publication-metadata 的可选字段 |
 | 发布可追溯（P0-09 代码侧） | 已加 `main` 限制、`npm test`、`dist/version.json`、部署标记写 commit/时间；**未实际发布** |
 | 测试与构建 | `npm test` 55 项通过；`validate:content` 0 error / 11 warning；`build` 生成 24 文件 |
-| 姓名启发式（v2.1 追加） | **已删除**：成员关联只来自显式 `metadata members`；论文筛选“成员”选项缩为 metadata 声明者（当前仅 Jie Lu） |
-| 站内 PDF 占位（v2.1 追加） | **已删除**：`assets/documents/` 占位目录移除；`links.pdf` 仍仅接受外部 URL |
+| 姓名启发式（v2.1 删 → v2.2 恢复） | **恢复运行**：metadata 显式优先、重名不猜；论文筛选“成员”选项为全部 12 人。为对需求 §5.4.2 的临时偏差，补齐 metadata 后移除 |
+| 站内 PDF 占位（v2.1 删，保持） | **已删除**：`assets/documents/` 占位目录移除；`links.pdf` 仍仅接受外部 URL |
 | P0 是否可宣布完成 | **否**。按 §12.4 DoD 仍为 2 满足 / 3 部分 / 2 未满足；缺发布/回滚演练、真实相册、非技术维护者演练 |
 | 本轮取消/暂缓 | M1 关联/索引/首页新展示区不做；11 条 warning 待内容确认 |
 | 下一步 | 实验室确认内容与发布权限后，执行“未闭环 P0”清单；P1/P2 另行立项 |
@@ -48,7 +49,13 @@
 > “你把站内 PDF 的模块和姓名启发式的模块给删除吧，这两个改造感觉暂时也没有用，
 > 然后完成后再用 computer use 检查一下，如果检查通过的话，提交到 GitHub 仓库中”
 
-执行：删除姓名启发式（见 §3.7）与 `assets/documents/` 占位；浏览器检查通过后提交推送。
+第三轮追加决定（同日晚，恢复启发式）——用户发现删除后论文筛选“成员”选项只剩 Jie Lu：
+
+> “这个意思是 publication 中的成员如果没有的话，那按照筛选项也没有了吗？
+> 如果没有的话，按照之前的版本，先把所有可能的人，都作为可筛选的对象”
+
+执行：删除姓名启发式并提交后，按第三轮决定将其恢复运行（站内 PDF 占位保持删除），
+浏览器检查通过后再次提交推送。
 
 ### 1.2 本轮做 / 不做
 
@@ -63,8 +70,8 @@
 | P0-08 模板与 schema 对齐 | 已做 |
 | P0-09 发布版本标识/ref 限制 | 代码侧已做；未实操发布 |
 | P0-10 仓库卫生 | 部分：文档/链接/旧分支说明；LICENSE、tag、PR 模板未做 |
-| P0-01 姓名启发式成员关联 | **已删除（v2.1）**：成员关联只来自显式 metadata |
-| P0-02 站内 PDF 占位 | **已删除（v2.1）**：`assets/documents/` 移除；`links.pdf` 仅外部 URL |
+| P0-01 姓名启发式成员关联 | **恢复运行（v2.2）**：metadata 显式优先、重名不猜；筛选成员选项恢复为全部 12 人 |
+| P0-02 站内 PDF 占位 | **已删除（v2.1，保持）**：`assets/documents/` 移除；`links.pdf` 仅外部 URL |
 | P0-11 11 条 warning | 暂缓，需内容负责人确认 8 个中文名、3 个毕业年份 |
 | P0-12 真实荣誉/相册 + 全量回归 | 暂缓，需素材与权限 |
 | M1 数据契约与关联（索引、首页、新闻标题、角色分组） | **整体不执行** |
@@ -181,25 +188,23 @@
 
 > 未做：真实生产发布、GitHub Actions 运行、回滚演练；因此 AC-15/AC-16 不能算通过。
 
-### 3.7 删除姓名启发式与站内 PDF 占位（v2.1 追加）
+### 3.7 姓名启发式删除又恢复 + 站内 PDF 占位删除（v2.1/v2.2）
 
-按用户追加决定执行，两部分都属“删除改造”而非新功能：
+按用户两次追加决定执行，最终状态以 v2.2 为准：
 
-**姓名启发式（迁移期临时实现）**
+**姓名启发式（迁移期临时实现）——最终状态：恢复运行**
 
-- `scripts/adapters/legacy-config.js`：删除 `buildMemberIndex` / `matchMember` /
-  `personNameKey` / `authorNameKey` / `normalizeNameTokens` 五个函数（原 90-130 行）；
-  `toLegacyPublication()` 不再接收索引参数，`authorList` 只含 `{ name }`，
-  `members` 只输出 metadata 显式列表（不再并入姓名匹配结果）；
-- 行为变化：论文筛选“成员”选项从“全部 12 人（启发式覆盖）”缩为“metadata 显式声明的成员”
-  （当前仅 Jie Lu，3 篇 metadata）；“合作者”选项将包含全部作者名（含 J. Lu 本人也按作者名列出）；
-  页面渲染不变（`app.js` 的论文卡片只用 `authors` 字符串，不用 `author.member`）；
-- `test/content.test.js`：原“覆盖全部 12 人”测试改为反向断言——`authorList` 全部不带
-  `member` 键、`members` 并集 = `['jie-lu']`；同名歧义测试改为“成员关联只由 metadata 显式
-  决定，不按姓名匹配”；
-- 符合需求 §5.4.2“不得仅按姓名自动认定”（原为用户批准的偏差，本轮消除）。
+- v2.1 曾删除 `scripts/adapters/legacy-config.js` 的 `buildMemberIndex` / `matchMember` /
+  `personNameKey` / `authorNameKey` / `normalizeNameTokens` 五个函数，`members` 只输出
+  metadata 显式列表；v2.2 按用户决定整体恢复（`git restore` 自 4878db1）；
+- 恢复后行为（即迁移期一贯行为）：`members` = metadata 显式声明 ∪ 作者姓名匹配
+  （“姓 + 名首字母”，覆盖全部公开成员含校友，重名不猜、显式优先）；论文筛选“成员”
+  选项恢复为全部 12 人，“合作者”选项为未匹配到成员的作者名；
+- `test/content.test.js` 两处测试随代码一并恢复（“覆盖全部 12 人”与“同名歧义不猜”）；
+- 与需求 §5.4.2“不得仅按姓名自动认定”的偏差为用户明知的临时决定，已记录在
+  DEVELOPER-GUIDE/MIGRATION-REPORT；补齐 34 篇论文的 metadata `members` 后可移除启发式。
 
-**站内 PDF 占位**
+**站内 PDF 占位——保持删除**
 
 - 删除 `assets/documents/`（仅 `.gitkeep`，无真实文件、构建不引用）；
 - `assets/README.md` 移除对应目录行；
@@ -211,8 +216,8 @@
 
 | 项 | 处置 | 说明 |
 |---|---|---|
-| P0-01 姓名启发式成员关联 | **已删除** | v2.1 追加决定；成员关联只来自 metadata 显式 ID；论文筛选成员选项缩为 Jie Lu；后续要恢复关联就补 metadata |
-| P0-02 站内 PDF 占位 | **已删除** | v2.1 追加决定；`assets/documents/` 移除；`links.pdf` 仍只接受 http(s)；论文 PDF 一律外链 |
+| P0-01 姓名启发式成员关联 | **恢复运行** | v2.2 追加决定；显式 metadata 优先、重名不猜；论文筛选成员选项为全部 12 人；补齐 metadata 后可移除 |
+| P0-02 站内 PDF 占位 | **已删除** | v2.1 决定并保持；`assets/documents/` 移除；`links.pdf` 仍只接受 http(s)；论文 PDF 一律外链 |
 | M1-01 反向索引 | 暂缓 | `content.js` 已生成 indexes，但适配器不输出；研究详情仍只显示第一篇 |
 | M1-02 首页 latest_news/people/join_us | 暂缓 | `home.yaml`/schema 不接受新键；开关保持现状，不新增 |
 | M1-03 关联数据补全 | 暂缓 | 论文 research 关联仍 3 篇；新闻/荣誉关联不展示 |
@@ -349,7 +354,7 @@
 | 搜索修复只手工复测，无自动化 | 后续改动可能回归 | 下一轮加 Playwright；本次保留浏览器证据 |
 | 发布代码未实际运行 | `version.json`/marker 可能有环境差异 | 先在测试目录 dry-run/预发，再正式发布 |
 | 11 条 warning 长期存在 | 中文页回退、校友年份空 | 列入内容确认清单；不阻塞构建 |
-| 姓名启发式已删除 | 论文筛选“成员”选项缩为 metadata 声明者（当前仅 Jie Lu） | 符合需求“不得仅按姓名认定”；需要关联时补 metadata 即可 |
+| 姓名启发式恢复运行 | 作者同名/缩写可能误关联（显式 metadata 优先、重名不猜可减轻） | 用户决定的临时偏差；补齐 metadata `members` 后移除 |
 | dist 被跟踪 | 发布可能用旧 dist | 发布前必须重新构建；CI 已校验/构建；后续可评估漂移检查 |
 | `config/presentation.yaml` 仍是配置例外 | 导航/配色/SEO 未纳入 content 契约 | 在开发指南标注为例外；P2 再评估 |
 | 首页/新闻标题未展示 | 内容字段被适配器丢弃 | 属 M1，本轮不做；文档已记录 |
@@ -359,7 +364,7 @@
 ## 10. 需要实验室确认
 
 1. 8 位成员中文名、3 位校友毕业年份；
-2. 34 篇论文的作者-成员显式映射是否要补（启发式已删除，当前仅 3 篇 metadata 声明 members=[jie-lu]；补齐后“成员”筛选恢复覆盖面）；
+2. 34 篇论文的作者-成员显式映射是否要补（当前筛选靠姓名启发式覆盖全部成员；补齐 metadata 后可移除启发式、消除 §5.4.2 偏差）；
 3. 荣誉 2 条是否准确，相册是否提供素材；
 4. 新闻真实日期是否替换占位日期（当前多为 `YYYY-01-01`）；
 5. join-us 是否上线、招生文案是否确认；
@@ -373,18 +378,20 @@
 
 ### 11.1 改动文件
 
-- 代码：`src/search.js`、`src/app.js`、`scripts/adapters/legacy-config.js`（删除启发式五个函数）、
+- 代码：`src/search.js`、`src/app.js`、`scripts/adapters/legacy-config.js`
+  （v2.1 删除启发式五个函数、v2.2 整体恢复）、
   `scripts/loaders/yaml.js`、`scripts/lib/report.js`、`scripts/lib/content.js`、
   `scripts/validate-content.js`、`schemas/research.schema.json`；
-- 测试：`test/diagnostics.test.js`（新增）、`test/content.test.js`（两处启发式断言改写）；
+- 测试：`test/diagnostics.test.js`（新增）、`test/content.test.js`
+  （v2.1 改写两处启发式断言、v2.2 随代码恢复）；
 - 模板：`templates/person.yaml`、`templates/person-alumni.yaml`、`templates/honor.yaml`、
   `templates/gallery.yaml`、`templates/publication-metadata.yaml`、`templates/research.md`；
 - 文档：`README.md`、`docs/USER-GUIDE.md`、`docs/MIGRATION-REPORT.md`、
   `docs/DEVELOPER-GUIDE.md`、`docs/DEPLOYMENT.md`、本文件；
 - 资产：删除 `assets/documents/`（仅 `.gitkeep`）、`assets/README.md` 移除该目录行；
 - 发布：`.github/workflows/deploy.yml`、`tools/deploy-server.sh`、`tools/deploy-remote.sh`；
-- 构建产物：`dist/app.js`、`dist/search.js`、`dist/site.config.js`（启发式删除后
-  `members`/`authorList` 收敛，由 `npm run build` 重新生成）。
+- 构建产物：`dist/app.js`、`dist/search.js`、`dist/site.config.js`
+  （v2.1 曾因启发式删除变化、v2.2 恢复后与迁移期一致，均由 `npm run build` 重新生成）。
 
 ### 11.2 验证命令与结果
 
@@ -420,6 +427,7 @@ npm run build
 | 2026-11-29 | v1 | 基于需求文档与三份审计报告的首版计划（M0–M4） |
 | 2026-11-29 | v2 | 按用户决定缩小范围：取消 P0-01/P0-02、暂缓 M1；记录本轮代码/文档收尾、测试与构建结果；保留未闭环项与下一轮建议 |
 | 2026-11-29 | v2.1 | 按用户追加决定：删除姓名启发式（legacy-config.js 及相关测试、文档）与 `assets/documents/` 站内 PDF 占位；记录行为变化与提交 |
+| 2026-11-29 | v2.2 | 按用户追加决定恢复姓名启发式运行（删除后成员筛选项只剩 Jie Lu）；站内 PDF 占位保持删除；记录两次决定的完整过程 |
 
 ---
 
