@@ -2501,11 +2501,13 @@ footer a:focus-visible {
   color:#4d6b60;
 }
 
-/* Chinese typography */
+/* Chinese typography: Latin faces stay first so shared Latin text (logo,
+   paper titles, venues, years) renders identically in both languages;
+   CJK glyphs fall through to the CJK stacks, as --display already does. */
 :lang(zh) {
-  --serif:"Songti SC","Noto Serif SC","Source Han Serif SC",Georgia,serif;
-  --sans:"PingFang SC","Noto Sans SC","Source Han Sans SC","Hiragino Sans GB",sans-serif;
-  --mono:"SF Mono",Menlo,monospace;
+  --serif:"Baskervville",Georgia,"Songti SC","Noto Serif SC","Source Han Serif SC",serif;
+  --sans:"DM Sans","Helvetica Neue","PingFang SC","Noto Sans SC","Source Han Sans SC","Hiragino Sans GB",Arial,sans-serif;
+  --mono:"IBM Plex Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
 }
 
 :lang(zh) h1,:lang(zh) h2,:lang(zh) h3 {
@@ -2518,17 +2520,20 @@ footer a:focus-visible {
   font-style:normal;
 }
 
-:lang(zh) .brand {
-  letter-spacing:-.01em;
-}
-
-:lang(zh) .brand-school {
-  font-family:var(--sans);
-  letter-spacing:.04em;
-}
-
-:lang(zh) .venue,:lang(zh) .news-date,:lang(zh) .honor-year {
+/* CJK-only labels (person roles, translated news dates) get slightly wider
+   tracking; digit-only years keep the base tracking in both languages. */
+:lang(zh) .venue,:lang(zh) .news-date {
   letter-spacing:.06em;
+}
+
+/* English-only data keeps the Latin tracking so the publications page and
+   the logo wordmark render identically in either language. */
+:lang(zh) .paper-row h3 {
+  letter-spacing:-.043em;
+}
+
+:lang(zh) .paper-row .venue {
+  letter-spacing:.075em;
 }
 
 :lang(zh) .gallery-frame.is-missing::after {
