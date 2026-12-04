@@ -1,15 +1,14 @@
-import {site} from './site.config.js';
+import {site} from './data/content-store.js';
 import {icon} from './ui.js';
 import {S,fill} from './i18n.js';
 import {layouts,edgesFor,mean,simulate} from './model.js';
-const options=site.experiment;
 const names=Object.keys(layouts);
 const nodeName=i=>'N'+String(i+1).padStart(2,'0');
 // The load-balancing experiment used to sit on the home page. It now lives on
 // the multi-agent coordination research page and shares the same demo shell as
 // the other research experiments.
 export function experiment(){
-  const L=S().experiment;
+  const options=site.experiment, L=S().experiment;
   return `<section class="research-demo" id="simulation" aria-labelledby="simulation-title">
    <div class="demo-head">
     <div>
@@ -42,7 +41,7 @@ export function experiment(){
   </section>`;
 }
 export function mountExperiment(){
-  const el=id=>document.getElementById(id), L=S().experiment;
+  const options=site.experiment, el=id=>document.getElementById(id), L=S().experiment;
   let initial=options.initialLoads.slice(), topology=options.topology, selected=0, k=options.previewRound, timer=null, run, ref, refName;
   function compute(){run=simulate(initial,topology,options.tolerance);refName=topology==='Ring'?'Mesh':'Ring';ref=simulate(initial,refName,options.tolerance);k=Math.min(k,run.states.length-1);}
   function stop(){if(timer)clearInterval(timer);timer=null;}

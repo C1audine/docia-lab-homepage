@@ -1,4 +1,7 @@
-import {site} from './site.config.js';
+import {contentRevision,site} from './data/content-store.js';
+import {bootstrapContent} from './data/content-client.js';
+import {createContentSync} from './data/content-sync.js';
+import {RECORD_KINDS,decodeRouteSegment,recordHref,recordTarget,resolveRecordTarget,routeHref} from './data/record-links.js';
 import {icon,escapeHtml as e,initials,mediaUrl,targetId} from './ui.js';
 import {terrain,trackDescent} from './terrain.js';
 import {experiment,mountExperiment} from './experiment.js';
@@ -6,7 +9,7 @@ import {renderDistributedDemo,mountDistributedDemo} from './experiment-distribut
 import {renderOptimizerDemo,mountOptimizerDemo} from './experiment-optimizer.js';
 import {renderPublicationStats} from './publication-stats.js';
 import {LANGS,LABEL,S,pick,currentLang,useLang,initialLang,rememberLang,fill} from './i18n.js';
-import {mountSearch,syncSearchChrome} from './search.js';
+import {invalidateSearchCache,mountSearch,syncSearchChrome} from './search.js';
 import {authorValue,buildPublicationFacets,emptyFilters,filterPublications,hasActiveFilters,memberValue} from './publication-filters.js';
 
 const main=document.querySelector('main'), nav=document.querySelector('nav'), headerLang=document.querySelector('#header-lang'), brandschool=document.querySelector('#brandschool'), skip=document.querySelector('.skip');
@@ -14,6 +17,79 @@ const external=(url,label,cls='text-link')=>`<a class="${cls}" href="${e(url)}" 
 const primary=(url,label,symbol,kind='primary')=>`<a class="btn ${kind}" href="${e(url)}">${icon(symbol,17)}${e(label)}</a>`;
 const other=s=>`<div class="container page-body"><div class="empty-state"><h2>${e(s.title)}</h2><p>${e(s.text)}</p></div></div>`;
 let cleanups=[], active='', lang=useLang(initialLang()), pubFilters=emptyFilters(), publicationDetail='', pendingDemo='';
+let contentSession, contentSync=null, pendingContentRevision='', contentNotice=null;
+
+function clearContentNotice(){
+  if(contentNotice){contentNotice.remove();contentNotice=null;}
+}
+function showContentNotice({title,detail,actionLabel,onAction}){
+  clearContentNotice();
+  contentNotice=document.createElement('div');
+  contentNotice.className='content-sync-notice';
+  contentNotice.setAttribute('role','status');
+  const copy=document.createElement('p');
+  copy.innerHTML=`<strong>${e(title)}</strong><span>${e(detail)}</span>`;
+  const dismiss=document.createElement('button');
+  dismiss.type='button';dismiss.className='content-sync-dismiss';dismiss.textContent='×';dismiss.setAttribute('aria-label','关闭 / Dismiss');
+  dismiss.onclick=clearContentNotice;
+  const action=document.createElement('button');
+  action.type='button';action.className='content-sync-action';action.textContent=actionLabel;action.onclick=onAction;
+  contentNotice.append(copy,action,dismiss);
+  document.body.appendChild(contentNotice);
+}
+
+function applyContentUpdate(){
+  pendingContentRevision=contentRevision;
+  render({force:true,contentUpdate:true,preserveScroll:true});
+  clearContentNotice();
+}
+
+function startContentSync(){
+  if(contentSession.source!=='api')return;
+  contentSync=createContentSync({
+    apiUrl:contentSession.apiUrl,
+    onUpdate(snapshot){
+      pendingContentRevision=snapshot.revision;
+      invalidateSearchCache();
+      const activeDemo=active.startsWith('research/')&&cleanups.length>0;
+      if(activeDemo){
+        showContentNotice({
+          title:'已发布新内容 · New content published',
+          detail:'交互实验不会被重启；应用更新会刷新当前页面。',
+          actionLabel:'应用更新 / Apply update',
+          onAction:applyContentUpdate
+        });
+      }else{
+        render({force:true,contentUpdate:true,preserveScroll:true});
+        pendingContentRevision='';
+      }
+    },
+    onError(){
+      if(contentNotice)return;
+      showContentNotice({
+        title:'无法检查更新 · Update check failed',
+        detail:'当前显示的是最后一次成功公开快照。',
+        actionLabel:'重试 / Retry',
+        onAction:()=>contentSync.checkNow({ignoreVisibility:true})
+      });
+    }
+  });
+}
+
+// Wait for one complete public snapshot before initializing rendering, search
+// or experiments. Static mode remains the Phase 0 default; a configured API is
+// authoritative and never falls back to the generated dist/site.config.js.
+main.setAttribute('aria-busy','true');
+main.innerHTML='<div class="container page-body"><div class="empty-state" role="status"><h2>Loading published content</h2><p>正在加载已发布内容…</p></div></div>';
+try {
+  contentSession=await bootstrapContent();
+} catch (error) {
+  main.removeAttribute('aria-busy');
+  main.innerHTML='<div class="container page-body"><div class="empty-state" role="alert"><h2>Unable to load published content</h2><p>暂时无法加载已发布内容，请稍后重试。</p><p>Please check your connection and try again.</p><button class="btn primary" id="content-retry" type="button">Retry / 重试</button></div></div>';
+  document.querySelector('#content-retry').onclick=()=>location.reload();
+  throw error;
+}
+main.removeAttribute('aria-busy');
 
 const menu=document.querySelector('#menu-toggle');
 function closeMenu(){menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label',S().openNav);menu.innerHTML=icon('menu',23);nav.classList.remove('open');}
@@ -54,7 +130,7 @@ function cards(withDemos=false){
   const demoLabel=S().researchDemo.cardJump;
   return `<div class="research-grid">${site.research.map(r=>{
     const demo=researchDemos[r.demo];
-    return `<div class="research-cell"><a href="#/research/${e(r.id)}" class="research-card">${researchArt(r.icon)}<div><h3>${e(pick(r.title))}</h3>${pick(r.short)?`<p>${e(pick(r.short))}</p>`:''}</div></a>${withDemos&&demo?`<a class="card-demo-link" href="#/research/${e(r.id)}" data-demo-jump="${e(r.id)}" aria-label="${e(demoLabel)}: ${e(pick(r.title))}">${icon('play',12)}${e(demoLabel)}</a>`:''}</div>`;
+    return `<div class="research-cell"><a href="${e(routeHref('research',r.id))}" class="research-card">${researchArt(r.icon)}<div><h3>${e(pick(r.title))}</h3>${pick(r.short)?`<p>${e(pick(r.short))}</p>`:''}</div></a>${withDemos&&demo?`<a class="card-demo-link" href="${e(routeHref('research',r.id))}" data-demo-jump="${e(r.id)}" aria-label="${e(demoLabel)}: ${e(pick(r.title))}">${icon('play',12)}${e(demoLabel)}</a>`:''}</div>`;
   }).join('')}</div>`;
 }
 function paper(p){return `<article class="paper-row" id="paper-${e(p.id)}"><span class="paper-year">${e(p.year)}</span><div><p class="venue">${e(p.venue)}</p><h3>${external(p.url,p.title,'paper-title')}</h3><p class="authors">${e(p.authors)}</p></div>${external(p.url,S().link.viewPaper,'paper-link')}</article>`;}
@@ -72,9 +148,9 @@ function recordLinks(person){
   if(person.email)links.push(`<a class="text-link" href="mailto:${e(person.email)}">${e(person.email)}</a>`);
   return links.length?`<div class="record-links">${links.join('')}</div>`:'';
 }
-function galleryCard(g,index){
+function galleryCard(g){
   const src=mediaUrl(g.photo,site.media?.gallery), L=S();
-  return `<figure class="gallery-card"${index===undefined?'':` id="${e(targetId('gallery',index))}"`}><div class="gallery-frame">${src?`<img src="${e(src)}" alt="${e(pick(g.alt)||pick(g.title)||L.labels.labMoment)}" loading="lazy" decoding="async">`:''}</div><figcaption>${pick(g.date)?`<p class="gallery-meta">${e(pick(g.date))}</p>`:''}<h3>${e(pick(g.title)||L.labels.labMoment)}</h3>${pick(g.caption)?`<p class="gallery-caption">${e(pick(g.caption))}</p>`:''}${pick(g.credit)?`<p class="gallery-credit">${e(L.labels.photoCredit)}${e(pick(g.credit))}</p>`:''}</figcaption></figure>`;
+  return `<figure class="gallery-card" id="${e(recordTarget('gallery',g))}"><div class="gallery-frame">${src?`<img src="${e(src)}" alt="${e(pick(g.alt)||pick(g.title)||L.labels.labMoment)}" loading="lazy" decoding="async">`:''}</div><figcaption>${pick(g.date)?`<p class="gallery-meta">${e(pick(g.date))}</p>`:''}<h3>${e(pick(g.title)||L.labels.labMoment)}</h3>${pick(g.caption)?`<p class="gallery-caption">${e(pick(g.caption))}</p>`:''}${pick(g.credit)?`<p class="gallery-credit">${e(L.labels.photoCredit)}${e(pick(g.credit))}</p>`:''}</figcaption></figure>`;
 }
 function pageHead(id,title){return `<div class="subhead"><div class="container"><h1>${e(title||pick(site.pages[id].title))}</h1><p>${e(pick(site.pages[id].desc))}</p></div></div>`;}
 function home(){
@@ -93,21 +169,21 @@ function homeMoments(){
   const L=S(), options=site.home||{}, count=(options.moments&&options.moments.count!=null)?options.moments.count:3;
   const items=(site.gallery||[]).slice(0,count);
   if(!items.length||(options.moments&&options.moments.enabled===false))return '';
-  return `<section class="container home-moments"><div class="section-head"><div><h2>${e(L.heading.lifeAtDocia)}</h2></div><a href="#/gallery" class="text-link">${e(L.link.viewAllMoments)}</a></div><div class="gallery-grid">${items.map((item,index)=>galleryCard(item,index)).join('')}</div></section>`;
+  return `<section class="container home-moments"><div class="section-head"><div><h2>${e(L.heading.lifeAtDocia)}</h2></div><a href="#/gallery" class="text-link">${e(L.link.viewAllMoments)}</a></div><div class="gallery-grid">${items.map(item=>galleryCard(item)).join('')}</div></section>`;
 }
 function gallery(){
   const L=S(), items=site.gallery||[];
-  return pageHead('gallery')+(items.length?`<div class="container page-body"><div class="gallery-grid">${items.map((item,index)=>galleryCard(item,index)).join('')}</div></div>`:other({title:L.empty.photosTitle,text:L.empty.photosText}));
+  return pageHead('gallery')+(items.length?`<div class="container page-body"><div class="gallery-grid">${items.map(item=>galleryCard(item)).join('')}</div></div>`:other({title:L.empty.photosTitle,text:L.empty.photosText}));
 }
 function news(){
   const L=S(), items=site.news||[];
   if(!items.length)return pageHead('news')+other({title:L.empty.newsTitle,text:L.empty.newsText});
-  return pageHead('news')+`<div class="container page-body"><ol class="news-list">${items.map((n,index)=>`<li class="news-item" id="${e(targetId('news',index))}"><span class="news-date">${e(pick(n.date))}</span><p class="news-text">${n.url?external(n.url,pick(n.text)+' ↗','news-link'):e(pick(n.text))}</p></li>`).join('')}</ol></div>`;
+  return pageHead('news')+`<div class="container page-body"><ol class="news-list">${items.map(n=>`<li class="news-item" id="${e(recordTarget('news',n))}"><span class="news-date">${e(pick(n.date))}</span><p class="news-text">${n.url?external(n.url,pick(n.text)+' ↗','news-link'):e(pick(n.text))}</p></li>`).join('')}</ol></div>`;
 }
 function honors(){
   const L=S(), items=site.honors||[];
   if(!items.length)return pageHead('honors')+other({title:L.empty.honorsTitle,text:L.empty.honorsText});
-  return pageHead('honors')+`<div class="container page-body"><ol class="honors-list">${items.map((h,index)=>`<li class="honor-item" id="${e(targetId('honor',index))}"><span class="honor-year">${e(h.year)}</span><div class="honor-body"><h3>${e(pick(h.title))}</h3>${pick(h.recipient)?`<p>${e(pick(h.recipient))}</p>`:''}${pick(h.note)?`<p class="honor-note">${e(pick(h.note))}</p>`:''}</div></li>`).join('')}</ol></div>`;
+  return pageHead('honors')+`<div class="container page-body"><ol class="honors-list">${items.map(h=>`<li class="honor-item" id="${e(recordTarget('honor',h))}"><span class="honor-year">${e(h.year)}</span><div class="honor-body"><h3>${e(pick(h.title))}</h3>${pick(h.recipient)?`<p>${e(pick(h.recipient))}</p>`:''}${pick(h.note)?`<p class="honor-note">${e(pick(h.note))}</p>`:''}</div></li>`).join('')}</ol></div>`;
 }
 function research(detail){
   const L=S(), item=site.research.find(r=>r.id===detail);
@@ -121,8 +197,8 @@ function research(detail){
 function filterOptions(items,valueOf,labelOf,current){
   return items.map(item=>{const value=valueOf(item);return `<option value="${e(value)}"${current===value?' selected':''}>${e(labelOf(item))}</option>`;}).join('');
 }
-// Options come from the publications in site.config.js, so new BibTeX entries
-// and newly linked lab members show up without touching the interface code.
+// Options come from the installed public snapshot, so new BibTeX entries and
+// newly linked lab members show up without touching the interface code.
 function publicationFilterPanel(){
   const L=S(),F=L.filters,f=buildPublicationFacets(site.publications,site.people,site.alumni,site.research);
   const years=filterOptions(f.years,y=>String(y),y=>String(y),pubFilters.year);
@@ -157,18 +233,18 @@ function people(){
   const L=S();
   const groups=[['pi',L.heading.principalInvestigators],['students',L.heading.students]];
   const directory=groups.map(([group,label])=>{
-    const members=site.people.map((person,index)=>({person,index})).filter(({person})=>(person.group||'pi')===group);
+    const members=site.people.map(person=>({person})).filter(({person})=>(person.group||'pi')===group);
     if(!members.length)return '';
-    return `<section class="people-group"><h2>${e(label)}</h2>${members.map(({person:p,index})=>`<article class="person-record" id="${e(targetId('person',index))}">${portrait(p)}<div><p class="venue">${e(pick(p.role))}</p><h3>${e(pick(p.name))}</h3><p>${e(pick(p.affiliation))} · ${e(pick(site.university))}</p><p>${e(pick(p.description))}</p>${recordLinks(p)}</div></article>`).join('')}</section>`;
+    return `<section class="people-group"><h2>${e(label)}</h2>${members.map(({person:p})=>`<article class="person-record" id="${e(recordTarget('person',p))}">${portrait(p)}<div><p class="venue">${e(pick(p.role))}</p><h3>${e(pick(p.name))}</h3><p>${e(pick(p.affiliation))} · ${e(pick(site.university))}</p><p>${e(pick(p.description))}</p>${recordLinks(p)}</div></article>`).join('')}</section>`;
   }).join('');
   return pageHead('people')+`<div class="container page-body">${directory}<div class="feature-band people-alumni"><div><h2>${e(L.heading.alumni)}</h2><p>${e(L.text.formerMembers)}</p></div>${primary('#/alumni',L.link.alumniDestinations,'agents','outline')}</div></div>`;
 }
 // Alumni rows tolerate unknown fields: a record without a graduation year,
 // destination or location simply leaves that part out instead of printing "undefined".
-function alumniRow(a,index){
+function alumniRow(a){
   const L=S(), place=[pick(a.position),pick(a.location)].filter(Boolean).join(' · ');
   const degree=a.year?fill(L.labels.degreeLine,{degree:pick(a.degree)}):pick(a.degree);
-  return `<article class="alumni-row" id="${e(targetId('alumni',index))}"><div class="grad-year">${a.year?`${e(a.year)}<small>${e(L.labels.graduation)}</small>`:'<span class="grad-year-unknown" aria-hidden="true">—</span>'}</div><div class="alumni-person">${avatar(a)}<div>${degree?`<p class="venue">${e(degree)}</p>`:''}<h3>${e(pick(a.name))}</h3>${recordLinks(a)}</div></div><div class="placement">${pick(a.destination)?`<strong>${e(pick(a.destination))}</strong>`:''}${place?`<p>${e(place)}</p>`:''}${a.source?external(a.source,L.link.yearbook):''}</div></article>`;
+  return `<article class="alumni-row" id="${e(recordTarget('alumni',a))}"><div class="grad-year">${a.year?`${e(a.year)}<small>${e(L.labels.graduation)}</small>`:'<span class="grad-year-unknown" aria-hidden="true">—</span>'}</div><div class="alumni-person">${avatar(a)}<div>${degree?`<p class="venue">${e(degree)}</p>`:''}<h3>${e(pick(a.name))}</h3>${recordLinks(a)}</div></div><div class="placement">${pick(a.destination)?`<strong>${e(pick(a.destination))}</strong>`:''}${place?`<p>${e(place)}</p>`:''}${a.source?external(a.source,L.link.yearbook):''}</div></article>`;
 }
 function alumni(){const L=S();return pageHead('alumni')+`<div class="container page-body"><div class="directory-heading"><h2>${e(L.heading.afterDocia)}</h2></div>${site.alumni.map(alumniRow).join('')}</div>`;}
 function contact(){const c=site.contact,L=S();return pageHead('contact')+`<div class="container page-body contact-grid"><article><span class="contact-icon">${icon('mail',23)}</span><h2>${e(L.heading.writeToLab)}</h2><p>${e(c.name)} · ${e(L.labels.labDirector)}</p><a class="contact-mail" href="mailto:${e(c.email)}">${e(c.email)}</a><p>${external(c.profile,L.link.facultyHomepage)}</p></article><article><span class="contact-icon">${icon('location',23)}</span><h2>${e(L.heading.findUs)}</h2><address>${[c.school,pick(site.university),c.office,c.street,c.city].map(v=>e(pick(v))).join('<br>')}</address>${external(c.center,L.link.starCenter)}</article></div>`;}
@@ -241,9 +317,12 @@ function syncSeo(title,description){
   setMeta('meta[name="twitter:image"]',image);
 }
 
-function render(){
+function render(options={}){
+  const preserveScroll=options.preserveScroll===true, contentUpdate=options.contentUpdate===true;
+  const scrollPosition=preserveScroll?{x:window.scrollX,y:window.scrollY}:null;
   const L=S();
   let [part='home',detail]=location.hash.replace(/^#\/?/,'').split('/');
+  detail=decodeRouteSegment(detail);
   // The old #/simulation URL pointed at the home-page experiment. Keep old
   // bookmarks working by forwarding them to the demo's new research page.
   if(part==='simulation'&&!detail){
@@ -251,6 +330,22 @@ function render(){
     part='research';detail='multi-agent-control';
   }
   const inHome=['home',''].includes(part), id=inHome?'home':(part in site.pages?part:'home');
+  const recordKind=RECORD_KINDS[id];
+  if(detail&&recordKind){
+    const resolved=resolveRecordTarget(site[id],recordKind,detail,{
+      // Only static output has a deterministic historical array order. API
+      // snapshots need an explicit reviewed legacyIndex to use an old alias.
+      allowIndexAlias:contentSession.source==='static'
+    });
+    if(resolved&&resolved!==detail){
+      const url=new URL(location.href);
+      url.hash=routeHref(id,resolved).slice(1);
+      history.replaceState(null,'',url);
+      detail=resolved;
+    }
+  }
+  const applyingPending=Boolean(pendingContentRevision&&pendingContentRevision===contentRevision);
+  const force=options.force===true||applyingPending;
   closeMenu();
   skip.textContent=L.skip;
   nav.setAttribute('aria-label',L.navLabel);
@@ -259,10 +354,11 @@ function render(){
   brandschool.textContent=pick(site.university);
   document.querySelector('.brand').setAttribute('aria-label',`${site.brand} · ${pick(site.university)}`);
   const view=id+'/'+(detail||'')+'/'+lang;
-  if(view!==active){
+  if(view!==active||force){
     for(const cleanup of cleanups)cleanup();cleanups=[];
     // A specific paper opened from search must be visible: clear any filters
-    // that could hide it. Language switches keep the current selections.
+    // that could hide it. Language switches and same-route content updates
+    // keep the current selections.
     if(id==='publications'&&detail&&detail!==publicationDetail)pubFilters=emptyFilters();
     publicationDetail=id==='publications'?(detail||''):'';
     const pages={home,research:()=>research(detail),publications,people,alumni,gallery,news,honors,contact};
@@ -273,7 +369,12 @@ function render(){
       const demo=direction&&researchDemos[direction.demo];
       if(demo)cleanups=[demo.mount(main)];
     }
-    if(active)main.focus({preventScroll:true});active=view;
+    if(contentUpdate||applyingPending){
+      for(const [key,value] of Object.entries(site.palette))document.documentElement.style.setProperty('--'+key,value);
+      document.querySelector('#brandname').textContent=site.brand;
+      document.querySelector('footer').innerHTML=footer();
+    }
+    if(active&&!contentUpdate)main.focus({preventScroll:true});active=view;
   }
   if(pendingDemo&&part==='research'&&detail===pendingDemo){
     pendingDemo='';
@@ -289,7 +390,9 @@ function render(){
   syncSeo(document.title,desc);
   syncSearchChrome();
   if(detail&&['publications','people','alumni','gallery','news','honors'].includes(id))requestAnimationFrame(()=>revealTarget(detail));
-  else window.scrollTo({top:0,behavior:'instant'});
+  else if(!contentUpdate)window.scrollTo({top:0,behavior:'instant'});
+  if(preserveScroll&&scrollPosition)requestAnimationFrame(()=>window.scrollTo({left:scrollPosition.x,top:scrollPosition.y,behavior:'instant'}));
+  if(applyingPending){pendingContentRevision='';clearContentNotice();}
 }
 window.addEventListener('hashchange',render);
 document.addEventListener('click',ev=>{
@@ -348,3 +451,4 @@ document.addEventListener('click',ev=>{
 });
 mountSearch();
 render();
+startContentSync();

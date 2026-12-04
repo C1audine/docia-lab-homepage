@@ -1,33 +1,190 @@
 # DOCIA Lab 网站
 
-上海科技大学 DOCIA Lab（决策、优化与控制实验室）的静态网站：<https://docia.org>。
+上海科技大学 DOCIA Lab（决策、优化与控制实验室）的网站：<https://docia.org>。
 
-站点无后端、无数据库，可直接静态托管；支持中英双语、站内搜索、研究方向交互实验与论文年度统计。
-内容已与程序分离：**日常维护只改 `content/`，构建命令负责校验并生成 `dist/`。**
+当前生产站无后端、无数据库，可直接静态托管；支持中英双语、站内搜索、研究方向交互实验与论文年度统计。
+现有内容已与程序分离：**动态化切换前，日常维护只改 `content/`，构建命令负责校验并生成 `dist/`。** 隔离的动态化 PoC 见下文，尚未切换生产。
 
 > 日常改内容 → [docs/USER-GUIDE.md](docs/USER-GUIDE.md)
 > 改代码/构建 → [docs/DEVELOPER-GUIDE.md](docs/DEVELOPER-GUIDE.md)
 > 部署与回滚 → [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 > 迁移记录 → [docs/MIGRATION-REPORT.md](docs/MIGRATION-REPORT.md)
+> 动态 CMS 编辑指南 → [docs/CMS-EDITOR-GUIDE.md](docs/CMS-EDITOR-GUIDE.md)（本地/staging）
 
-## 当前版本状态（2026-11 复核）
+## 当前静态版本状态（2026-12 复核）
 
-当前默认分支是 `main`，复核基线 `2a6cdfb`。`modularization-p0` 分支已落后 `main` 8 个提交，
+当前默认分支是 `main`，实际复核 HEAD 为 `0f3cd564`。`modularization-p0` 分支已落后 `main`，
 不再作为开发/发布分支。
 
 | 指标 | 当前值 |
 | --- | --- |
-| 跟踪文件 | 148 个（`git ls-files`） |
-| `dist/` 公开文件 | 24 个（被提交，供 Nginx 直接提供） |
-| 测试 | `npm test` 共 55 项 |
+| 跟踪文件 | 提交前基线 149 个；本轮动态化新增约 110 个源码/配置/文档文件 |
+| `dist/` 公开文件 | 29 个（构建生成并提交，供当前静态 Nginx 提供） |
+| 前端测试 | `npm test` 共 70 项通过 |
+| CMS 测试 | 19 项纯领域测试 + 10 组真实 PostgreSQL/HTTP 集成测试通过 |
 | 内容 | 成员 12（6 在职 / 6 校友）· 论文 34 · 研究方向 3 · 新闻 8 · 荣誉 2 · 相册照片 0 |
 | 校验 | `npm run validate:content`：0 错误 / 11 警告（8 位成员缺中文名、3 位校友缺毕业年份，待内容负责人确认） |
-| 构建 | `npm run build` 生成 24 个文件；连续构建逐字节一致 |
+| 构建 | `npm run build` 生成 29 个文件；现有静态站默认行为不变 |
 
 P0 的内容拆分、BibTeX、校验、兼容构建、模板、文档、CI 已落地，但按需求文档 §12.4 的 DoD
 仍不能宣布“P0 完成”：发布版本标识、生产发布/回滚演练、真实荣誉相册数据、非技术维护者
 GitHub 网页演练尚未闭环。P1 仅论文筛选/统计已完成；BibTeX 复制、跨页关联、首页新展示区、
 前端拆分仍未做。详细差距、任务与排期见 [docs/UPDATE-PLAN.md](docs/UPDATE-PLAN.md)。
+
+## 动态化迁移 Phase 1–3（2026-12-04）
+
+动态网站计划已在**本地 Docker + PostgreSQL 17.12** 完成 Phase 1–3 的实施和验收，但 **`docia.org` 生产站仍是静态站，尚未切换**。源 HEAD 为 `0f3cd564`。
+
+- `server/`：独立 Payload 3.94.2 + PostgreSQL CMS，含中文后台、草稿版本、角色审核、事务化公开快照、媒体和 BibTeX；
+- `shared/`：公开 API 契约、DOI/BibTeX 与审核状态纯逻辑；
+- `infra/`：独立 Compose、媒体/数据库卷、Docker 镜像、备份恢复脚本、Nginx 样例和同源预览；
+- `src/data/`：运行时公开快照、revision 轮询、稳定 ID 路由与启动客户端；
+- `src/runtime-config.js`：默认空值，保持原静态站；仅在隔离联调时设为同源 `/api/v1/public`。
+
+已实测：全量迁移 12 人 / 34 论文 / 3 方向 / 8 新闻 / 2 荣誉、0 照片；编辑者不能直接发布；发布者按版本发布/撤回；草稿不影响旧公开版本；事务中途失败整笔回滚；中文后台完成“提交审核→发布”；活动实验不被内容刷新重启；DB+媒体备份在全新隔离卷恢复一致。
+
+配置 API 后，加载失败会显示双语错误与重试，不会静默使用旧静态数据。生产切换仍需域名/Nginx/TLS、正式备份、MFA、压测和负责人授权。
+详见 [实施与验证报告](docs/poc/phase-1-3-report.md)、[G0 验收记录](docs/poc/g0.md)、[真实基线](docs/poc/baseline.md) 和 [CMS 说明](server/README.md)。
+
+### 两条并行数据路径
+
+```mermaid
+flowchart LR
+  subgraph 当前生产：静态
+    C[content/ YAML·Markdown·BibTeX] --> B[npm run build] --> D[dist/] --> N[docia.org / Nginx]
+  end
+  subgraph 本地 staging：动态
+    A[中文 CMS 后台] --> P[(PostgreSQL 17)]
+    M[媒体持久卷] --- A
+    P --> T[事务化公开快照 + revision]
+    T --> API[/api/v1/public/site]
+    API --> F[现有 JavaScript 前端]
+  end
+```
+
+当前 `docia.org` 仍使用上方静态路径；下方动态路径只在隔离 Docker 环境验证。切换后数据库快照是唯一运行时内容权威，`content/` 只读归档，禁止静态文件和后台双写。
+
+### 动态 CMS 快速启动
+
+前置条件：Docker Desktop；Node.js 24.22.3+；本机可选 PostgreSQL 17 客户端（用于 `pg_dump` 检查）。以下命令均在仓库根目录执行。
+
+```bash
+cp infra/.env.example infra/.env
+export DOCKER_BIN="$HOME/.docker/bin/docker"   # Homebrew 安装的 docker 不在 PATH 时
+
+# 1. 启动隔离 PostgreSQL（仅 127.0.0.1:55432）
+"$DOCKER_BIN" compose --env-file infra/.env -f infra/compose.poc.yaml up -d postgres
+
+# 2. 安装 CMS 依赖、执行 migration、导入现有真实内容
+npm --prefix server ci
+npm --prefix server run migrate
+npm --prefix server run import:legacy
+npm --prefix server run bootstrap:users
+
+# 3. 构建并启动 CMS（仅 127.0.0.1:3300）
+"$DOCKER_BIN" compose --env-file infra/.env -f infra/compose.poc.yaml up -d --build cms
+
+# 4. 可选：启动前端 + CMS 的本地同源浏览器预览
+DOCIA_POC_DYNAMIC=1 PREVIEW_PORT=8088 CMS_URL=http://127.0.0.1:3300 \
+  node infra/scripts/preview-poc.mjs
+```
+
+入口：
+
+| 用途 | 地址 |
+| --- | --- |
+| 中文后台 | <http://127.0.0.1:3300/admin> |
+| 公开聚合数据 | <http://127.0.0.1:3300/api/v1/public/site> |
+| 内容 revision | <http://127.0.0.1:3300/api/v1/public/revision> |
+| 健康检查 | <http://127.0.0.1:3300/health> |
+| 前端同源预览（可选） | <http://127.0.0.1:8088/> |
+
+本地示例账号只用于隔离环境：`admin@docia.local` / `local-admin-only-2026`。真实环境必须替换 `.env` 中的全部占位值，且 `.env` 永不提交。
+
+### 角色与审核流程
+
+```text
+草稿 Draft
+  │ 编辑者填写内容并保存
+  ├─ 编辑者点击“提交审核” ──► 待审核 InReview
+  │                              │ 发布者检查
+  │                              ├─ 发布 ──► 已发布 Published
+  │                              └─ 退回 ──► 草稿
+  └─ 已发布记录再次编辑：新草稿不覆盖旧公开版本
+
+已发布 ── 发布者撤回 ──► 已撤回 Withdrawn
+```
+
+- 编辑者只能保存草稿和提交审核；不能直接发布、撤回、改角色或恢复旧版本。
+- 发布者/管理员通过版本 ID + 内容哈希审核；提交后内容改变，原审核失效。
+- 内容更新、公开快照、revision 和发布审计在同一 PostgreSQL 事务中提交。
+- 后台默认 Payload 发布按钮已替换为自定义“审核发布”面板；入口不在终端，也不需要 GitHub。
+- 普通维护者操作手册见 [docs/CMS-EDITOR-GUIDE.md](docs/CMS-EDITOR-GUIDE.md)。
+
+### 公开 API
+
+| 方法/路径 | 说明 |
+| --- | --- |
+| `GET /api/v1/public/site` | 唯一聚合快照，含当前 `revision` 与完整兼容 DTO |
+| `GET /api/v1/public/revision` | 轻量 revision 检查（60 秒轮询/focus 使用） |
+| `GET /api/v1/public/publications/:key/bibtex` | 单篇已发布论文 BibTeX |
+| `GET /api/v1/public/publications.bib` | 全部已发布论文 BibTeX |
+| `GET /api/v1/public/media/:id` | 仅当前公开快照引用的媒体 |
+
+```json
+{
+  "schemaVersion": 1,
+  "revision": "96",
+  "data": {
+    "brand": "DOCIA Lab",
+    "people": [],
+    "publications": [],
+    "research": [],
+    "news": [],
+    "honors": [],
+    "gallery": []
+  }
+}
+```
+
+- `data` 是现有前端的兼容 DTO；不会返回 Payload 用户、草稿、版本内部字段、存储路径或私有 BibTeX。
+- 公开 GET 不接受到任意查询参数，`draft`/`depth` 等一律 400。
+- site 与全量 BibTeX 使用 `Cache-Control: no-cache` 和 ETag/304。
+- 发布/撤回/恢复失败不会改变公开快照；旧页面可短暂保留最后成功快照并提示更新失败。
+
+### 验证与测试
+
+```bash
+npm test                    # 前端/内容/客户端：70 项
+npm --prefix server test    # CMS 契约/投影/权限/路径：19 项
+npm --prefix server run typecheck
+npm run test:poc:integration   # 需已启动 CMS：10 组
+npm run build               # 当前静态前端构建
+npm --prefix server run build                  # CMS Next 生产构建
+npm run validate:content
+```
+
+真实 PostgreSQL 集成测试覆盖：匿名访问拒绝、草稿泄露、直接发布/提权/恢复、指定版本发布、旧公开版本隔离、未来新闻、事务中途失败回滚、ETag、BibTeX、审计、真实 PNG 上传/公开媒体/撤回。
+
+本轮验证结果和备份恢复记录见 [docs/poc/phase-1-3-report.md](docs/poc/phase-1-3-report.md) 与 [docs/poc/g0.md](docs/poc/g0.md)。最终数据库/媒体备份 manifest 还记录 `app_commit`、`app_tree`、tracked diff SHA-256、PostgreSQL digest 和 CMS 镜像 ID。
+
+### 故障排查
+
+| 现象 | 处理 |
+| --- | --- |
+| `docker: command not found` | Docker Desktop 未加入 PATH，使用 `$HOME/.docker/bin/docker` |
+| `/api` 返回 503/空响应 | 确认 PostgreSQL health、CMS health 和 `DATABASE_URL` |
+| `Address already in use` | 用 `infra/.env` 改 `CMS_PORT`/`POSTGRES_PORT`，或停止旧容器 |
+| migration 报非空数据库 | 不要在生产执行；本地重建仅用隔离卷并确认数据已备份 |
+| 后台提示版本冲突 | 刷新版本、重新编辑并重新提交，不要直接改数据库 |
+| 未登录媒体 403/公开媒体 404 | 正常权限；公开 URL 只在当前快照引用时为 200 |
+| 备份恢复拒绝 | 目标 schema/媒体卷非空，必须换全新隔离卷 |
+| Next 在当前受限终端首请求挂起 | 优先使用 Docker 生产镜像；正常本地终端或 Docker 不受此限制，不要因此放宽权限 |
+| 依赖审计 | 根项目与 CMS 均要求 `npm audit` 为 0；新增依赖须重新审查 |
+
+### 生产切换前置条件
+
+当前**尚未授权、也未执行**生产切换。至少需要：域名/Nginx/TLS/同源 cookie 评审、正式服务器资源和监控、加密异机备份与保留策略、MFA/学校 SSO、登录限流、1000 篇论文/200 人/1000 新闻的 p95 ≤ 500ms 压测、负责人签字的切换与回滚演练。完整清单见 [G0 验收记录](docs/poc/g0.md)。
 
 ## 我想做什么 → 改哪里
 
@@ -50,6 +207,10 @@ content/            可编辑内容（YAML / Markdown / BibTeX）
 config/             外观与固定界面配置（配色、导航、页面标题、首屏、实验参数、SEO 文案）
 assets/             内容图片（成员、研究方向、新闻、荣誉、相册、项目、文档）
 src/                前端源码与静态视觉资源（HTML 模板、JS、CSS、图标与分享图）
+src/data/           运行时公开快照、revision 同步与稳定 ID 路由（Phase 2）
+server/             隔离的 Payload CMS PoC（不参与当前静态部署）
+shared/             Public API 契约与共享纯逻辑
+infra/              隔离 Compose、持久卷配置与备份恢复工具
 scripts/            校验、加载器、构建、开发服务器与旧前端兼容适配器
 schemas/            内容字段校验规则（JSON Schema）
 templates/          可复制的内容模板（不会被网站读取）
@@ -65,7 +226,7 @@ dist/               构建产物（已提交，用于现有静态部署；不要
 
 ## 本地开发
 
-需要 Node.js 20 或更新版本。
+现有前端需要 Node.js 20 或更新版本；`server/` 的 Payload/Next CMS 支持 Node.js `24.22.3` LTS 或 `26.13.1+`，Docker 镜像固定使用 24.22.3。
 
 ```bash
 npm ci                 # 首次或依赖变化后
@@ -80,7 +241,14 @@ npm run dev            # 本地预览 http://127.0.0.1:8000
 | `npm run build:content` | 校验并只生成 `dist/site.config.js` |
 | `npm run build` | 校验并生成完整 `dist/`（失败不会覆盖上一次可用版本） |
 | `npm run dev` | 构建并启动本地预览，监听内容/源码变化自动重建 |
-| `npm test` | 运行内容、BibTeX、Markdown 与兼容数据测试 |
+| `npm test` | 运行内容、BibTeX、Markdown、兼容数据与公开客户端测试 |
+| `npm run test:poc` | 运行 CMS 契约、投影、权限与工作流单元测试 |
+| `npm run test:poc:integration` | 对运行中的隔离 CMS 跑真实 PostgreSQL/HTTP 集成测试（10 组） |
+| `npm run test:all` | 依次运行原站与 CMS 单元测试；不包含数据库集成测试 |
+| `npm run migrate:poc` | 对隔离数据库执行版本化 Payload migration |
+| `npm run import:poc` | 从现有 `content/` 全量导入并生成对账报告（仅限空隔离库） |
+| `npm run dev:poc` | 启动隔离 CMS 开发服务；环境准备见 server/README.md |
+| `npm run preview:poc` | 打开前端与 CMS 的本地同源预览，供浏览器验收 |
 
 ## 内容维护
 
@@ -188,6 +356,10 @@ P1/P2 其余项（BibTeX 引用复制、跨页关联展示、前端组件拆分�
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 发布负责人 | 生产环境、三种部署方式、回滚、Actions Secrets |
 | [docs/MIGRATION-REPORT.md](docs/MIGRATION-REPORT.md) | 迁移评审 | P0 验收对照、验证记录、遗留差异 |
 | [docs/UPDATE-PLAN.md](docs/UPDATE-PLAN.md) | 计划/评审 | 本轮范围、已完成项、未闭环 P0 与下一轮建议 |
+| [docs/poc/baseline.md](docs/poc/baseline.md)、[docs/poc/g0.md](docs/poc/g0.md) | 动态化评审 | 最新真实基线、PoC 边界、G0 验收与生产前置条件 |
+| [docs/poc/phase-1-3-report.md](docs/poc/phase-1-3-report.md)、[migration-report.md](docs/poc/migration-report.md) | 迁移验收 | 全量导入对账、权限/事务/媒体/动态前端/备份恢复实测证据 |
+| [server/README.md](server/README.md) | PoC 开发/运维 | Payload、PostgreSQL、权限、公开 API 与隔离运行命令 |
+| [docs/CMS-EDITOR-GUIDE.md](docs/CMS-EDITOR-GUIDE.md) | 内容维护/审核 | 中文后台的角色、草稿、审核发布、媒体和常见错误 |
 | [content/README.md](content/README.md)、[templates/](templates/) | 内容维护 | 内容目录速查、三条通用规则与可复制模板 |
 
 ## 许可

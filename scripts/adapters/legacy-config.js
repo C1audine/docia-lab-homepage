@@ -41,6 +41,7 @@ export function toLegacySite(model) {
     news: content.news.map(item => {
       const url = newsUrl(item, content.publications);
       return {
+        id: item.id,
         date: item.display_date || item.date,
         text: item.text,
         ...(url ? { url } : {})
@@ -186,8 +187,10 @@ function joinChinese(items) {
 }
 
 function toLegacyGallery(album) {
-  return (album.photos || []).map((photo, index) => ({
-    id: `${album.id}-${index + 1}`,
+  return (album.photos || []).map(photo => ({
+    // Prefer an explicit persistent ID. The legacy file fallback is stable
+    // across reordering and therefore safer than album.id + array position.
+    id: String(photo.stable_id || photo.id || `${album.id}/${photo.file}`),
     photo: photo.file,
     date: album.display_date || album.date,
     title: album.title,
@@ -208,6 +211,7 @@ function newsUrl(item, publications) {
 
 function toLegacyHonor(item, people) {
   const record = {
+    id: item.id,
     year: Number(String(item.date).slice(0, 4)),
     title: item.title
   };

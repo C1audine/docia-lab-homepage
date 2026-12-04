@@ -1,0 +1,109 @@
+.docia-workflow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 760px;
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 8px;
+  background: var(--theme-elevation-50);
+  color: var(--theme-elevation-900);
+  font-size: 13px;
+}
+
+.docia-workflow__head,
+.docia-workflow__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.docia-workflow__state {
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: var(--theme-elevation-150);
+  font-size: 12px;
+}
+
+.docia-workflow__state--published {
+  background: #dff2e8;
+  color: #116149;
+}
+
+.docia-workflow__state--inReview {
+  background: #fff1cc;
+  color: #745400;
+}
+
+.docia-workflow__state--withdrawn {
+  background: #f3e2e2;
+  color: #7c2d2d;
+}
+
+.docia-workflow__hint {
+  margin: 0;
+  color: var(--theme-elevation-600);
+}
+
+.docia-workflow__reason {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.docia-workflow__reason input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 5px;
+  background: var(--theme-elevation-0);
+  color: inherit;
+}
+
+.docia-workflow__button {
+  border: 1px solid var(--theme-elevation-250);
+  border-radius: 5px;
+  padding: 7px 12px;
+  background: var(--theme-elevation-0);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.docia-workflow__button:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+
+.docia-workflow__button--primary {
+  border-color: #1b7f62;
+  background: #1b7f62;
+  color: #fff;
+}
+
+.docia-workflow__button--danger {
+  border-color: #9d3c3c;
+  color: #9d3c3c;
+}
+
+.docia-workflow__link {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--theme-elevation-600);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.docia-workflow__error {
+  margin: 0;
+  color: #9d3c3c;
+}
+
+.docia-workflow__message {
+  margin: 0;
+  color: #1b7f62;
+}

@@ -236,5 +236,27 @@ npm run build
 - 研究方向详情页最多挂一个交互实验；新增实验需要同时扩展 schema 枚举与 `app.js`。
 - 论文列表已支持按年份、作者、研究方向、类型筛选；BibTeX/引用复制仍未做（P1）。
 - 荣誉已有 2 条记录、相册为 0 张照片；页面代码保留，添加记录后重新构建即可显示。
-- 项目页、CMS、Issue 表单、更多 SEO 属于 P2，未实施。
+- 项目页、Issue 表单、更多 SEO 尚未实施。独立 CMS 已在本地/staging 完成 Phase 1–3，见 `server/README.md`；生产站尚未切换。
 - 生产部署仍需手动同步 `dist/`；部署入口、环境要求与回滚步骤见 [DEPLOYMENT.md](DEPLOYMENT.md)。
+
+## 12. 动态化迁移 Phase 1–3（本地/staging）
+
+本节对应 2026-12-04 的动态网站计划，与上文已经完成的“静态内容模块化 P0”不是同一阶段。
+真实基线和 G0 未闭环项见 [poc/baseline.md](poc/baseline.md) 与 [poc/g0.md](poc/g0.md)。
+
+### 12.1 前端内容入口
+
+- `src/data/content-store.js` 保存当前唯一公开快照；页面、搜索和实验通过 ES module live binding 读取同一对象。
+- `src/data/content-client.js` 在任何页面初始化前验证 `{schemaVersion, revision, data}`。动态模式只接受 Public API 的兼容 DTO，不直接接受 Payload 通用响应。
+- `src/runtime-config.js` 是部署时开关。默认空字符串明确表示沿用现有静态构建；PoC 可设为同源 `/api/v1/public`。
+- 一旦配置 API，网络错误、HTTP 错误或契约错误都会显示中英文错误和重试按钮，**不会静默回退到 `dist/site.config.js`**。该文件也不允许放数据库凭据、管理员 token 或私密配置。
+- 为保证异步内容先就位，`src/experiment.js` 不再于模块求值时固定读取实验配置，而是在 render/mount 时读取当前快照。
+
+动态模式已实现 60 秒 revision 轮询、窗口 focus 立即检查、搜索缓存失效、持久 ID 深链接和活动实验的延迟更新提示。内容更新不会触发前端 build；管理员发布后，新请求即读取新 revision。
+
+生产切换前仍必须移除构建期 HTML/SEO 中可能陈旧的内容摘要，并完成正式 SSR/SEO 策略、Nginx 同源路由、TLS、备份和负责人授权。当前验证范围见 [poc/phase-1-3-report.md](poc/phase-1-3-report.md)。
+
+### 12.2 隔离边界
+
+`server/`、`shared/` 和 `infra/` 用于 Payload + PostgreSQL PoC；它们不是现有静态部署的输入，现有 `tools/deploy-*` 也不会发布或迁移数据库。
+数据库、媒体卷、真实 `.env` 和备份不得放在 `dist/`、公开 Webroot 或 Git 中。G0 未通过前，不得把生产 API 地址切换到未完成验收的 PoC。

@@ -13,12 +13,22 @@
     "build": "node scripts/build.js",
     "dev": "node scripts/dev.js",
     "test": "node --test test/*.test.js",
+    "test:poc": "npm --prefix server test",
+    "test:poc:integration": "npm --prefix server run test:integration",
+    "test:all": "npm test && npm run test:poc",
+    "typecheck:poc": "npm --prefix server run typecheck",
+    "build:poc": "npm --prefix server run build",
+    "dev:poc": "npm --prefix server run dev",
+    "seed:poc": "npm --prefix server run seed",
+    "migrate:poc": "npm --prefix server run migrate",
+    "import:poc": "npm --prefix server run import:legacy",
+    "preview:poc": "node infra/scripts/preview-poc.mjs",
     "deploy:server": "bash tools/deploy-server.sh",
     "deploy:remote": "bash tools/deploy-remote.sh"
   },
   "dependencies": {
     "@retorquere/bibtex-parser": "14.0.8",
-    "ajv": "8.17.1",
+    "ajv": "8.20.0",
     "marked": "18.3.0",
     "yaml": "2.9.1"
   }

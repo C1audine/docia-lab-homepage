@@ -1,0 +1,62 @@
+name: ${COMPOSE_PROJECT_NAME:-docia-poc}
+
+services:
+  postgres:
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-docia_poc}
+      POSTGRES_USER: ${POSTGRES_USER:-docia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the isolated env file}
+      POSTGRES_INITDB_ARGS: --data-checksums
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-docia} -d ${POSTGRES_DB:-docia_poc}"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+      start_period: 5s
+    security_opt:
+      - no-new-privileges:true
+
+  cms:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.cms
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-docia}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-docia_poc}
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set a local PAYLOAD_SECRET of at least 32 characters}
+      PUBLIC_SERVER_URL: ${PUBLIC_SERVER_URL:-http://127.0.0.1:3300}
+      MEDIA_DIR: /data/media
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      DOCIA_BOOTSTRAP_EDITOR_EMAIL: ${DOCIA_BOOTSTRAP_EDITOR_EMAIL:-}
+      DOCIA_BOOTSTRAP_EDITOR_PASSWORD: ${DOCIA_BOOTSTRAP_EDITOR_PASSWORD:-}
+      DOCIA_BOOTSTRAP_PUBLISHER_EMAIL: ${DOCIA_BOOTSTRAP_PUBLISHER_EMAIL:-}
+      DOCIA_BOOTSTRAP_PUBLISHER_PASSWORD: ${DOCIA_BOOTSTRAP_PUBLISHER_PASSWORD:-}
+      DOCIA_BOOTSTRAP_ADMIN_EMAIL: ${DOCIA_BOOTSTRAP_ADMIN_EMAIL:-}
+      DOCIA_BOOTSTRAP_ADMIN_PASSWORD: ${DOCIA_BOOTSTRAP_ADMIN_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${CMS_PORT:-3300}:3000"
+    volumes:
+      - media-data:/data/media
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/public/revision').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  postgres-data:
+  media-data:

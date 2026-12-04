@@ -12,3 +12,18 @@ tools/deploy.env
 
 # 仓库根目录可能存在的部署配置（同样不提交）
 .deploy.env
+
+# 动态化 PoC 的本地密钥、构建缓存、私有媒体与备份
+server/.env
+server/.env.*
+!server/.env.example
+server/.next/
+server/media/
+infra/.env
+infra/.env.*
+!infra/.env.example
+infra/backups/*
+!infra/backups/.gitkeep
+!infra/backups/README.md
+*.tsbuildinfo
+server/.tmp-*

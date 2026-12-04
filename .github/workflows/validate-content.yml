@@ -35,3 +35,99 @@ jobs:
           path: dist/
           retention-days: 7
           if-no-files-found: error
+
+  poc-unit:
+    name: dynamic-poc-unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up the PoC Node.js runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install locked CMS dependencies
+        run: npm --prefix server ci
+      - name: Run CMS contract and workflow unit tests
+        run: npm --prefix server test
+      - name: Type-check the CMS PoC
+        run: npm --prefix server run typecheck
+
+  poc-integration:
+    name: dynamic-poc-postgres-integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_DB: docia_poc
+          POSTGRES_USER: docia
+          POSTGRES_PASSWORD: docia_local_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U docia -d docia_poc"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://docia:docia_local_only@127.0.0.1:5432/docia_poc
+      PAYLOAD_SECRET: ci-only-secret-at-least-32-characters-long
+      PUBLIC_SERVER_URL: http://127.0.0.1:3000
+      MEDIA_DIR: ${{ github.workspace }}/server/media
+      CMS_URL: http://127.0.0.1:3000
+      DOCIA_SEED_ADMIN_EMAIL: admin@docia.local
+      DOCIA_SEED_ADMIN_PASSWORD: local-admin-only-2026
+      DOCIA_SEED_CONFIRM: docia-phase0-isolated
+      DOCIA_IMPORT_CONFIRM: docia-phase1-isolated
+      DOCIA_BOOTSTRAP_EDITOR_EMAIL: editor@docia.local
+      DOCIA_BOOTSTRAP_EDITOR_PASSWORD: local-editor-only-2026
+      DOCIA_BOOTSTRAP_PUBLISHER_EMAIL: publisher@docia.local
+      DOCIA_BOOTSTRAP_PUBLISHER_PASSWORD: local-publisher-only-2026
+      DOCIA_BOOTSTRAP_ADMIN_EMAIL: bootstrap-admin@docia.local
+      DOCIA_BOOTSTRAP_ADMIN_PASSWORD: local-bootstrap-admin-2026
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up the PoC Node.js runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - name: Install frontend/content tooling
+        run: npm ci
+      - name: Install locked CMS dependencies
+        run: npm --prefix server ci
+      - name: Create media directory
+        run: mkdir -p server/media
+      - name: Apply database migrations
+        run: npm --prefix server run migrate
+      - name: Import full current content through workflow
+        run: npm --prefix server run import:legacy
+      - name: Bootstrap test accounts
+        run: npm --prefix server run bootstrap:users
+      - name: Build CMS for runtime
+        run: npm --prefix server run build
+      - name: Start CMS and wait for health
+        run: |
+          npm --prefix server start > /tmp/docia-cms.log 2>&1 &
+          echo $! > /tmp/docia-cms.pid
+          for attempt in $(seq 1 60); do
+            if curl -fsS --max-time 2 http://127.0.0.1:3000/api/v1/public/revision >/dev/null; then
+              echo "CMS ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/docia-cms.log
+          exit 1
+      - name: Run PostgreSQL integration tests
+        run: npm --prefix server run test:integration
+      - name: Show CMS log on failure
+        if: failure()
+        run: cat /tmp/docia-cms.log || true

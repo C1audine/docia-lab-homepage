@@ -1545,6 +1545,7 @@ export const site = {
   "gallery": [],
   "news": [
     {
+      "id": "2024-12-17-cdc-2024-oral",
       "date": {
         "en": "Dec 2024",
         "zh": "2024 年 12 月"
@@ -1556,6 +1557,7 @@ export const site = {
       "url": "https://sist.shanghaitech.edu.cn/2025/0307/c2864a1108005/page.htm"
     },
     {
+      "id": "2023-01-01-stochastic-paper",
       "date": {
         "en": "2023",
         "zh": "2023 年"
@@ -1567,6 +1569,7 @@ export const site = {
       "url": "https://ieeexplore.ieee.org/document/10044149"
     },
     {
+      "id": "2023-01-01-constraints-paper",
       "date": {
         "en": "2023",
         "zh": "2023 年"
@@ -1578,6 +1581,7 @@ export const site = {
       "url": "https://ieeexplore.ieee.org/document/9762539"
     },
     {
+      "id": "2021-01-01-proximal-paper",
       "date": {
         "en": "2021",
         "zh": "2021 年"
@@ -1589,6 +1593,7 @@ export const site = {
       "url": "https://ieeexplore.ieee.org/document/9097872"
     },
     {
+      "id": "2020-01-01-xuyang-wu-phd-kth",
       "date": {
         "en": "2020",
         "zh": "2020 年"
@@ -1599,6 +1604,7 @@ export const site = {
       }
     },
     {
+      "id": "2018-12-17-cdc-2018-invited-paper",
       "date": {
         "en": "Dec 2018",
         "zh": "2018 年 12 月"
@@ -1610,6 +1616,7 @@ export const site = {
       "url": "http://sist.shanghaitech.edu.cn/2018/1227/c2864a38419/page.htm"
     },
     {
+      "id": "2016-05-20-pujiang-talent",
       "date": {
         "en": "May 2016",
         "zh": "2016 年 5 月"
@@ -1621,6 +1628,7 @@ export const site = {
       "url": "http://sist.shanghaitech.edu.cn/2016/0520/c2858a23843/page.htm"
     },
     {
+      "id": "2015-04-20-jie-lu-joins-shanghaitech",
       "date": {
         "en": "Apr 2015",
         "zh": "2015 年 4 月"
@@ -1634,6 +1642,7 @@ export const site = {
   ],
   "honors": [
     {
+      "id": "2019-icca-best-student-paper-finalist",
       "year": 2019,
       "title": {
         "en": "Best Student Paper Finalist, IEEE ICCA 2019",
@@ -1649,6 +1658,7 @@ export const site = {
       }
     },
     {
+      "id": "2016-pujiang-talent",
       "year": 2016,
       "title": {
         "en": "Shanghai Pujiang Talent Program",

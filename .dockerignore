@@ -1,0 +1,16 @@
+.git
+.DS_Store
+dist
+node_modules
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+!**/.env.example
+infra/backups
+server/media
+assets
+content
+test
+docs
+*.log

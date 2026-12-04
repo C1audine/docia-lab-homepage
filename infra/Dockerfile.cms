@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1.7
+# Isolated DOCIA CMS image. Build context is the repository root so the shared
+# public contract is available to Next, matching the documented source layout.
+FROM node:24.22.3-bookworm-slim AS dependencies
+WORKDIR /app/server
+COPY server/package.json server/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+FROM dependencies AS build
+WORKDIR /app
+COPY shared ./shared
+COPY server ./server
+ENV NODE_ENV=production
+# Config validation requires parseable values during build. These are throwaway
+# build-only values; no database connection is opened for force-dynamic routes.
+ENV DATABASE_URL=postgres://build:build@127.0.0.1:1/build_only
+ENV PAYLOAD_SECRET=build-only-secret-at-least-32-characters-long
+RUN npm --prefix server run build
+
+FROM node:24.22.3-bookworm-slim AS runtime
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+WORKDIR /app
+COPY --from=dependencies /app/server/node_modules ./server/node_modules
+COPY --from=build /app/server ./server
+COPY --from=build /app/shared ./shared
+RUN mkdir -p /data/media && chown -R node:node /app /data
+USER node
+WORKDIR /app/server
+EXPOSE 3000
+CMD ["sh", "-c", "npm run migrate && npm run bootstrap:users && npm start"]

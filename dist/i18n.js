@@ -1,8 +1,9 @@
 // Interface copy for both languages. Text that belongs to the lab's content
-// (members, papers, news entries, page titles) lives in site.config.js instead.
+// (members, papers, news entries, page titles) lives in the installed public
+// content snapshot instead: static site.config.js or the Phase 2 Public API.
 //
 // To add a language: add its code to LANGS, add a block under `ui` and fill the
-// same keys, then translate the values in site.config.js.
+// same keys, then provide translated content in the content source.
 
 export const LANGS = ["en", "zh"];
 

@@ -1,0 +1,139 @@
+{
+  "format": "docia-legacy-import-v1",
+  "startedAt": "2026-12-04T14:39:39.596Z",
+  "sourceHead": "0f3cd5648f656d6d6dc927c80ba4bb6ce782b6bb",
+  "status": "passed",
+  "warnings": [],
+  "errors": [],
+  "counts": {
+    "people": 12,
+    "currentPeople": 6,
+    "alumni": 6,
+    "publications": 34,
+    "researchAreas": 3,
+    "news": 8,
+    "honors": 2,
+    "galleryPhotos": 0,
+    "mediaFilesImported": 0,
+    "recruitmentDrafts": 1
+  },
+  "ids": {
+    "people": {
+      "jie-lu": 1,
+      "xuyang-wu": 2,
+      "zichong-ou": 3,
+      "dandan-wang": 4,
+      "zixuan-liu": 5,
+      "daokuan-zhu": 6,
+      "tianqi-xu": 7,
+      "chengan-wang": 8,
+      "zhicheng-deng": 9,
+      "chenyang-qiu": 10,
+      "he-wang": 11,
+      "zhihai-qu": 12
+    },
+    "publications": {
+      "deng2026exact": 1,
+      "liu2026unified": 2,
+      "ou2026robust": 3,
+      "wang2026globally": 4,
+      "deng2025delay": 5,
+      "zhu2025deep": 6,
+      "hu2024design": 7,
+      "ou2024mixing": 8,
+      "wang2024distributed": 9,
+      "wang2024zeroth": 10,
+      "stochastic": 11,
+      "constraints": 12,
+      "wang2023distributed-buffering": 13,
+      "wang2023distributed-online": 14,
+      "wu2023fenchel": 15,
+      "wu2023unifying": 16,
+      "gao2022learning": 17,
+      "sou2022relaxed": 18,
+      "proximal": 19,
+      "wang2021decentralized": 20,
+      "wei2021decentralized": 21,
+      "wang2020inexact": 22,
+      "wu2020distributed-optimization": 23,
+      "wu2020distributed-proximal": 24,
+      "qu2019finite": 25,
+      "wu2019fenchel": 26,
+      "wu2019improved": 27,
+      "lu2018distributed": 28,
+      "wei2018approximately": 29,
+      "wu2018distributed": 30,
+      "sou2017relaxed": 31,
+      "wu2017deterministic": 32,
+      "wu2017fenchel": 33,
+      "yang2017distributed": 34
+    },
+    "researchAreas": {
+      "distributed-optimization": 1,
+      "multi-agent-control": 2,
+      "optimization-algorithms": 3
+    },
+    "news": {
+      "2024-12-17-cdc-2024-oral": 1,
+      "2023-01-01-stochastic-paper": 2,
+      "2023-01-01-constraints-paper": 3,
+      "2021-01-01-proximal-paper": 4,
+      "2020-01-01-xuyang-wu-phd-kth": 5,
+      "2018-12-17-cdc-2018-invited-paper": 6,
+      "2016-05-20-pujiang-talent": 7,
+      "2015-04-20-jie-lu-joins-shanghaitech": 8
+    },
+    "honors": {
+      "2019-icca-best-student-paper-finalist": 1,
+      "2016-pujiang-talent": 2
+    }
+  },
+  "relationships": {
+    "confirmedAuthor": {
+      "publication": "stochastic",
+      "position": 3,
+      "person": "jie-lu"
+    },
+    "publicationResearch": [
+      {
+        "publicationKey": "stochastic",
+        "research": [
+          "optimization-algorithms"
+        ]
+      },
+      {
+        "publicationKey": "constraints",
+        "research": [
+          "distributed-optimization"
+        ]
+      },
+      {
+        "publicationKey": "proximal",
+        "research": [
+          "multi-agent-control"
+        ]
+      }
+    ]
+  },
+  "checks": {
+    "expected": {
+      "people": 12,
+      "publications": 34,
+      "research": 3,
+      "news": 8,
+      "honors": 2,
+      "gallery": 0
+    },
+    "actual": {
+      "people": 12,
+      "publications": 34,
+      "research": 3,
+      "news": 8,
+      "honors": 2,
+      "gallery": 0
+    },
+    "errors": []
+  },
+  "publicRevision": "65",
+  "finishedAt": "2026-12-04T14:39:42.439Z"
+}

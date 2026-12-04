@@ -1,13 +1,14 @@
-// Site-wide search over the content in site.config.js.
+// Site-wide search over the installed public content snapshot.
 //
-// The index is assembled in the browser, so adding a news item, person,
-// publication, research direction, moment, or honor to site.config.js makes it
-// searchable without touching this module. Results live on the ordinary pages:
+// The index is assembled in the browser from the same data used by the pages,
+// so static builds and the Phase 0 Public API share one search implementation.
+// Results live on the ordinary pages:
 // a link like #/people/person-0 opens the People page, scrolls to that record,
 // and flashes it briefly so the visitor can see what matched.
-import {site} from './site.config.js';
+import {site} from './data/content-store.js';
+import {recordHref,routeHref} from './data/record-links.js';
 import {S,pick,currentLang,fill} from './i18n.js';
-import {icon,escapeHtml as e,targetId} from './ui.js';
+import {icon,escapeHtml as e} from './ui.js';
 
 const MAX_RESULTS = 30;
 const TYPE_ORDER = ['people','research','publications','news','alumni','gallery','honors','page'];
@@ -85,7 +86,7 @@ function buildIndex() {
       title: item.title,
       subtitle: item.short,
       body: item.question,
-      href: '#/research/' + item.id,
+      href: routeHref('research', item.id),
       extra: [item.id, item.detail, related?.title]
     }));
   }
@@ -96,7 +97,7 @@ function buildIndex() {
       title: paper.title,
       subtitle: [paper.year, paper.venue].filter(Boolean).join(' · '),
       body: paper.authors,
-      href: '#/publications/' + targetId('paper', paper.id),
+      href: recordHref('publications', 'paper', paper),
       extra: [paper.id]
     }));
   }
@@ -107,7 +108,7 @@ function buildIndex() {
       title: person.name,
       subtitle: [pick(person.role), pick(person.affiliation)].filter(Boolean).join(' · '),
       body: person.description,
-      href: '#/people/' + targetId('person', index),
+      href: recordHref('people', 'person', person),
       extra: [person.email, person.url, person.urlLabel]
     }));
   });
@@ -119,7 +120,7 @@ function buildIndex() {
       title: person.name,
       subtitle: [degree, pick(person.position)].filter(Boolean).join(' · '),
       body: [pick(person.destination), pick(person.location)].filter(Boolean).join(' · '),
-      href: '#/alumni/' + targetId('alumni', index),
+      href: recordHref('alumni', 'alumni', person),
       extra: [person.email, person.url, person.source]
     }));
   });
@@ -130,7 +131,7 @@ function buildIndex() {
       title: item.title || L.labels.labMoment,
       subtitle: item.date,
       body: [pick(item.caption), pick(item.credit)].filter(Boolean).join(' · '),
-      href: '#/gallery/' + targetId('gallery', index),
+      href: recordHref('gallery', 'gallery', item),
       extra: [item.alt, item.caption, item.credit]
     }));
   });
@@ -140,7 +141,7 @@ function buildIndex() {
       type: 'news',
       title: item.text,
       subtitle: item.date,
-      href: '#/news/' + targetId('news', index),
+      href: recordHref('news', 'news', item),
       extra: [item.text, item.url]
     }));
   });
@@ -151,7 +152,7 @@ function buildIndex() {
       title: item.title,
       subtitle: [item.year, pick(item.recipient)].filter(Boolean).join(' · '),
       body: item.note,
-      href: '#/honors/' + targetId('honor', index),
+      href: recordHref('honors', 'honor', item),
       extra: [item.title, item.recipient]
     }));
   });
@@ -165,6 +166,12 @@ function getIndex() {
   const entries = buildIndex();
   cache = {lang, entries};
   return entries;
+}
+
+// A new public snapshot makes every cached search entry stale, including in the
+// language that is currently displayed.
+export function invalidateSearchCache() {
+  cache = null;
 }
 
 function browseEntries() {

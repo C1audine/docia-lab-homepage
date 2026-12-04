@@ -1,0 +1,406 @@
+{
+  "source": {
+    "repositoryHead": "0f3cd5648f656d6d6dc927c80ba4bb6ce782b6bb",
+    "person": "content/people/jie-lu.yaml",
+    "publication": "content/publications/publications.bib",
+    "publicationLine": 162,
+    "publicationMetadata": "content/publications/metadata/stochastic.yaml",
+    "news": "content/news/2023-01-01-stochastic-paper.md",
+    "note": "metadata.members is preserved as relatedMembers; it does not prove an author-position relation.",
+    "confirmedAuthorRelation": {
+      "authorPosition": 3,
+      "person": "jie-lu",
+      "reviewNote": "Maintainer-confirmed zero-based author position 3 (J. Lu) maps to the jie-lu profile."
+    }
+  },
+  "siteSettings": {
+    "labName": "DOCIA Lab",
+    "fullName": {
+      "en": "Lab of Decision, Optimization, and Control for Intelligent Agents",
+      "zh": "决策、优化与控制实验室"
+    },
+    "university": {
+      "en": "ShanghaiTech University",
+      "zh": "上海科技大学"
+    },
+    "url": "https://docia.org",
+    "defaultLanguage": "en",
+    "contact": {
+      "name": "Jie Lu",
+      "email": "lujie@shanghaitech.edu.cn",
+      "school": {
+        "en": "School of Information Science and Technology",
+        "zh": "信息科学与技术学院"
+      },
+      "office": {
+        "en": "Room 1D-201B, SIST Building",
+        "zh": "信息学院 1D-201B 室"
+      },
+      "address": {
+        "street": {
+          "en": "393 Huaxia Middle Road",
+          "zh": "华夏中路 393 号"
+        },
+        "city": {
+          "en": "Shanghai",
+          "zh": "上海"
+        },
+        "postal_code": "201210",
+        "country": "CN"
+      },
+      "profile": "https://faculty.sist.shanghaitech.edu.cn/faculty/lujie/",
+      "center": "https://star-center.shanghaitech.edu.cn/professors.html"
+    },
+    "social": {},
+    "presentation": {
+      "palette": {
+        "paper": "#EEF7F2",
+        "mint": "#B9DEC9",
+        "green": "#1BA784",
+        "sky": "#63BBD0",
+        "ink": "#134857"
+      },
+      "navigation": [
+        {
+          "id": "home",
+          "label": {
+            "en": "Home",
+            "zh": "首页"
+          }
+        },
+        {
+          "id": "research",
+          "label": {
+            "en": "Research",
+            "zh": "研究方向"
+          }
+        },
+        {
+          "id": "publications",
+          "label": {
+            "en": "Publications",
+            "zh": "论文"
+          }
+        },
+        {
+          "id": "people",
+          "label": {
+            "en": "People",
+            "zh": "成员"
+          }
+        },
+        {
+          "id": "alumni",
+          "label": {
+            "en": "Alumni",
+            "zh": "校友"
+          }
+        },
+        {
+          "id": "gallery",
+          "label": {
+            "en": "Moments",
+            "zh": "合影"
+          }
+        },
+        {
+          "id": "news",
+          "label": {
+            "en": "News",
+            "zh": "新闻"
+          }
+        },
+        {
+          "id": "honors",
+          "label": {
+            "en": "Honors",
+            "zh": "荣誉"
+          }
+        },
+        {
+          "id": "contact",
+          "label": {
+            "en": "Contact",
+            "zh": "联系"
+          }
+        }
+      ],
+      "pages": {
+        "research": {
+          "title": {
+            "en": "Research",
+            "zh": "研究方向"
+          },
+          "desc": {
+            "en": "How can a network solve a problem when each agent sees only a part of it?",
+            "zh": "当每个智能体只看到问题的一部分时，网络如何求解？"
+          }
+        },
+        "publications": {
+          "title": {
+            "en": "Selected publications",
+            "zh": "代表性论文"
+          },
+          "desc": {
+            "en": "Journal articles on distributed optimization, constraints, and consensus.",
+            "zh": "关于分布式优化、约束与一致性的期刊论文。"
+          }
+        },
+        "people": {
+          "title": {
+            "en": "Our Team",
+            "zh": "研究团队"
+          },
+          "desc": {
+            "en": "The researchers behind DOCIA’s work in optimization and control.",
+            "zh": "从事优化与控制研究的课题组成员。"
+          }
+        },
+        "alumni": {
+          "title": {
+            "en": "Alumni destinations",
+            "zh": "校友去向"
+          },
+          "desc": {
+            "en": "Selected first appointments after graduation from the lab.",
+            "zh": "毕业生离校后的首份去向（节选）。"
+          }
+        },
+        "gallery": {
+          "title": {
+            "en": "Lab moments",
+            "zh": "实验室瞬间"
+          },
+          "desc": {
+            "en": "Gatherings, retreats, and everyday life in the lab.",
+            "zh": "课题组活动、集体出游与日常生活。"
+          }
+        },
+        "news": {
+          "title": {
+            "en": "News",
+            "zh": "课题组新闻"
+          },
+          "desc": {
+            "en": "Graduations, accepted papers, and other lab updates.",
+            "zh": "毕业、论文录用以及课题组的其他消息。"
+          }
+        },
+        "honors": {
+          "title": {
+            "en": "Honors and awards",
+            "zh": "荣誉与获奖"
+          },
+          "desc": {
+            "en": "Awards and recognitions received by the lab.",
+            "zh": "课题组获得的奖项与荣誉。"
+          }
+        },
+        "contact": {
+          "title": {
+            "en": "Contact",
+            "zh": "联系我们"
+          },
+          "desc": {
+            "en": "Contact the lab about research, collaboration, and graduate study.",
+            "zh": "欢迎就科研合作、招生等事宜联系实验室。"
+          }
+        }
+      },
+      "media": {
+        "people": "./assets/people/",
+        "alumni": "./assets/people/",
+        "gallery": "./assets/gallery/"
+      },
+      "hero": {
+        "lines": {
+          "en": [
+            "Decision, Optimization",
+            "& Control for",
+            "Intelligent Agents"
+          ],
+          "zh": [
+            "决策、优化与控制",
+            "面向智能体系统"
+          ]
+        },
+        "description": {
+          "en": "We study how connected agents make decisions together, designing optimization and control algorithms for large-scale networked systems.",
+          "zh": "研究互联的智能体如何共同决策，并为大规模网络化系统设计优化与控制算法。"
+        }
+      },
+      "seo": {
+        "title": "DOCIA Lab · Distributed Optimization & Control | ShanghaiTech",
+        "description": "DOCIA Lab at ShanghaiTech University studies distributed optimization, multi-agent coordination, and control for large-scale networked systems.",
+        "keywords": "DOCIA Lab, ShanghaiTech University, distributed optimization, multi-agent systems, optimization algorithms, control theory, 上海科技大学, 分布式优化, 多智能体",
+        "author": "DOCIA Lab, ShanghaiTech University",
+        "og_title": "DOCIA Lab · Distributed Optimization & Control",
+        "og_description": "Distributed optimization, multi-agent coordination, and control for large-scale networked systems at ShanghaiTech University.",
+        "og_image_alt": "DOCIA Lab at ShanghaiTech University: decision, optimization, and control for intelligent agents.",
+        "website_description": "Research, people, publications, news, and lab moments from DOCIA Lab at ShanghaiTech University.",
+        "organization_description": "DOCIA Lab at ShanghaiTech University studies distributed optimization, multi-agent decision making, optimization algorithms, and control for large-scale networked systems.",
+        "noscript_title": "DOCIA Lab — Decision, Optimization, and Control for Intelligent Agents",
+        "noscript_research": "distributed optimization, multi-agent coordination, and optimization algorithms",
+        "manifest_description": "Distributed optimization, multi-agent coordination, and control for large-scale networked systems.",
+        "knows_about": [
+          "Distributed optimization",
+          "Multi-agent systems",
+          "Optimization algorithms",
+          "Control theory"
+        ],
+        "parent_organization_url": "https://www.shanghaitech.edu.cn/"
+      },
+      "experiment": {
+        "topology": "Mesh",
+        "initialLoads": [
+          78,
+          45,
+          108,
+          30,
+          75,
+          44,
+          23,
+          58
+        ],
+        "capacity": 100,
+        "tolerance": 0.1,
+        "previewRound": 4
+      }
+    }
+  },
+  "homeSettings": {
+    "researchEnabled": true,
+    "selectedPublicationsEnabled": true,
+    "selectedPublicationsCount": 2,
+    "momentsEnabled": true,
+    "momentsCount": 3
+  },
+  "person": {
+    "slug": "jie-lu",
+    "name": {
+      "en": "Jie Lu",
+      "zh": "陆疌"
+    },
+    "role": "faculty",
+    "membershipStatus": "current",
+    "title": {
+      "en": "Lab Director · Associate Professor",
+      "zh": "实验室主任 · 副教授"
+    },
+    "affiliation": {
+      "en": "School of Information Science and Technology",
+      "zh": "信息科学与技术学院"
+    },
+    "interests": [
+      {
+        "value": {
+          "en": "distributed and large-scale optimization algorithms",
+          "zh": "分布式及大规模优化算法"
+        }
+      },
+      {
+        "value": {
+          "en": "multi-agent decision and control",
+          "zh": "多智能体决策与控制"
+        }
+      },
+      {
+        "value": {
+          "en": "applications of optimization, control, and learning",
+          "zh": "优化、控制与学习的应用"
+        }
+      }
+    ],
+    "email": "lujie@shanghaitech.edu.cn",
+    "emailPublic": true,
+    "website": "https://sist.shanghaitech.edu.cn/lujie_en/main.htm",
+    "websiteLabel": {
+      "en": "University profile",
+      "zh": "教师主页"
+    },
+    "order": 1
+  },
+  "publication": {
+    "citationKey": "stochastic",
+    "title": "A Stochastic Second-Order Proximal Method for Distributed Optimization",
+    "year": 2023,
+    "entryType": "article",
+    "venue": "IEEE Control Systems Letters",
+    "doi": "10.1109/LCSYS.2023.3244740",
+    "authors": [
+      {
+        "displayName": "C. Qiu",
+        "parsedName": {
+          "lastName": "Qiu",
+          "firstName": "C."
+        },
+        "member": null,
+        "memberConfirmed": false
+      },
+      {
+        "displayName": "S. Zhu",
+        "parsedName": {
+          "lastName": "Zhu",
+          "firstName": "S."
+        },
+        "member": null,
+        "memberConfirmed": false
+      },
+      {
+        "displayName": "Z. Ou",
+        "parsedName": {
+          "lastName": "Ou",
+          "firstName": "Z."
+        },
+        "member": null,
+        "memberConfirmed": false
+      },
+      {
+        "displayName": "J. Lu",
+        "parsedName": {
+          "lastName": "Lu",
+          "firstName": "J."
+        },
+        "member": null,
+        "memberConfirmed": false
+      }
+    ],
+    "relatedMemberSlugs": [
+      "jie-lu"
+    ],
+    "originalBibtex": "@article{stochastic,\n  author = {C. Qiu and S. Zhu and Z. Ou and J. Lu},\n  title = {A Stochastic Second-Order Proximal Method for Distributed Optimization},\n  journal = {IEEE Control Systems Letters},\n  year = {2023},\n  volume = {7},\n  pages = {1405--1410},\n  doi = {10.1109/LCSYS.2023.3244740},\n  url = {https://ieeexplore.ieee.org/document/10044149}\n}\n",
+    "resolvedBibtex": "@article{stochastic,\n  author = {C. Qiu and S. Zhu and Z. Ou and J. Lu},\n  title = {A Stochastic Second-Order Proximal Method for Distributed Optimization},\n  journal = {IEEE Control Systems Letters},\n  year = {2023},\n  volume = {7},\n  pages = {1405--1410},\n  doi = {10.1109/LCSYS.2023.3244740},\n  url = {https://ieeexplore.ieee.org/document/10044149}\n}\n",
+    "url": "https://ieeexplore.ieee.org/document/10044149",
+    "volume": "7",
+    "number": "",
+    "pages": "1405–1410",
+    "publisher": "",
+    "note": "",
+    "academicStatus": "published",
+    "selected": true,
+    "order": 1
+  },
+  "news": {
+    "slug": "2023-01-01-stochastic-paper",
+    "eventDate": "2023-01-01",
+    "datePrecision": "day",
+    "displayDate": {
+      "en": "2023",
+      "zh": "2023 年"
+    },
+    "title": {
+      "en": "Paper published in IEEE Control Systems Letters",
+      "zh": "论文发表于 IEEE Control Systems Letters"
+    },
+    "body": {
+      "en": "“A Stochastic Second-Order Proximal Method for Distributed Optimization” is published in IEEE Control Systems Letters.",
+      "zh": "论文《A Stochastic Second-Order Proximal Method for Distributed Optimization》发表于 IEEE Control Systems Letters。"
+    },
+    "featured": false,
+    "relatedCitationKeys": [
+      "stochastic"
+    ],
+    "publishAt": null,
+    "order": 1
+  }
+}
