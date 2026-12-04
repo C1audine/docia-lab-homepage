@@ -45,5 +45,6 @@ npm run build
 更多说明：
 
 - 面向日常维护人员：[docs/USER-GUIDE.md](../docs/USER-GUIDE.md)
+- 静态站构建/发布/回滚：[docs/STATIC-SITE.md](../docs/STATIC-SITE.md)
 - 面向开发者：[docs/DEVELOPER-GUIDE.md](../docs/DEVELOPER-GUIDE.md)
 - 可复制的记录模板：[templates/](../templates/)

@@ -236,8 +236,8 @@ npm run build
 - 研究方向详情页最多挂一个交互实验；新增实验需要同时扩展 schema 枚举与 `app.js`。
 - 论文列表已支持按年份、作者、研究方向、类型筛选；BibTeX/引用复制仍未做（P1）。
 - 荣誉已有 2 条记录、相册为 0 张照片；页面代码保留，添加记录后重新构建即可显示。
-- 项目页、Issue 表单、更多 SEO 尚未实施。独立 CMS 已在本地/staging 完成 Phase 1–3，见 `server/README.md`；生产站尚未切换。
-- 生产部署仍需手动同步 `dist/`；部署入口、环境要求与回滚步骤见 [DEPLOYMENT.md](DEPLOYMENT.md)。
+- 项目页、Issue 表单、更多 SEO 尚未实施。独立 CMS 已在本地/staging 完成 Phase 1–3，见 [server/README.md](../server/README.md)；生产站尚未切换。
+- 生产部署仍需手动同步 `dist/`；部署入口、环境要求与回滚步骤见 [STATIC-SITE.md](STATIC-SITE.md)。
 
 ## 12. 动态化迁移 Phase 1–3（本地/staging）
 
@@ -259,4 +259,4 @@ npm run build
 ### 12.2 隔离边界
 
 `server/`、`shared/` 和 `infra/` 用于 Payload + PostgreSQL PoC；它们不是现有静态部署的输入，现有 `tools/deploy-*` 也不会发布或迁移数据库。
-数据库、媒体卷、真实 `.env` 和备份不得放在 `dist/`、公开 Webroot 或 Git 中。G0 未通过前，不得把生产 API 地址切换到未完成验收的 PoC。
+数据库、媒体卷、真实 `.env` 和备份不得放在 `dist/`、公开 Webroot 或 Git 中。G0 未通过前，不得把生产 API 地址切换到未完成验收的 PoC。动态站的部署、数据库、备份恢复与生产闸门见 [DYNAMIC-SITE.md](DYNAMIC-SITE.md)。

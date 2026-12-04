@@ -1,6 +1,6 @@
-# DOCIA 网站维护手册（非技术版）
+# DOCIA 静态站内容维护手册（非技术版）
 
-本手册面向不需要写程序、但需要更新网站内容的同学。
+本手册面向不需要写程序、但需要更新当前**静态生产站**内容的同学。动态站（Payload CMS 后台）的内容编辑见 [CMS-EDITOR-GUIDE.md](CMS-EDITOR-GUIDE.md)；两套内容路径在切换生产前不得混用。
 
 你只需要：
 
@@ -346,8 +346,8 @@ PR 页面底部会出现 **Checks**（或 **All checks have passed**）。如果
 3. 合并到 `main`；
 4. 在本地拉取最新代码，运行 `npm ci && npm run validate:content && npm run build`；
 5. 把生成的 `dist/` 同步到现有静态服务器，并验证线上页面；
-6. 记录发布的 commit（发布记录见 `docs/DEPLOYMENT.md`）；
+6. 记录发布的 commit（发布记录见 `docs/STATIC-SITE.md`）；
 7. 上线后在浏览器确认首页、改动的页面和搜索；把“已上线”的 commit/时间告知负责人，并请负责人在
-   `docs/DEPLOYMENT.md` 的发布记录中登记。没有确认前，不要对外宣布更新已经上线。
+   `docs/STATIC-SITE.md` 的发布记录中登记。没有确认前，不要对外宣布更新已经上线。
 
-详见 [DEPLOYMENT.md](DEPLOYMENT.md)。
+详见 [STATIC-SITE.md](STATIC-SITE.md)。
