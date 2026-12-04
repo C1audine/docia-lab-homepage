@@ -15,7 +15,7 @@
 | Next.js | `16.4.5` |
 | React | `19.2.0` |
 | PostgreSQL | `17.12`，data checksums |
-| CMS 数据库 | 仅隔离的 `docia_poc`（脚本内强制检查） |
+| CMS 数据库 | 导入/seed/账号脚本强制只允许隔离的 `docia_poc`；CMS 运行时本身由部署 env 的 `DATABASE_URL` 控制 |
 | 公开前端 | 现有原生 JS SPA，读取 `/api/v1/public/site` |
 
 数据库 schema 只由本目录的 Payload 配置（`src/collections/`、`src/globals/`）与 `src/migrations/` 管理；`push: false` 已禁用开发时自动推表。**不要手工改表结构，也不要在生产库上运行本地开发命令。**
@@ -32,6 +32,8 @@ npm run migrate
 npm run bootstrap:users   # 按 .env 补齐 editor/publisher/admin 测试账号
 npm run dev               # 默认 http://127.0.0.1:3000（Docker Compose 的 cms 映射到本机 3300）
 ```
+
+`.env.example` 按本机 `npm run dev` 的默认 3000 端口设置 `PUBLIC_SERVER_URL`。如果改用其它端口，必须同步修改 `.env` 中的 `PUBLIC_SERVER_URL`，否则后台 URL/CSRF 会不一致。
 
 常用脚本：
 

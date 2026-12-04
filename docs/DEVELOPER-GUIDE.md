@@ -171,8 +171,9 @@ schema 错误会给出字段路径、问题说明和“修复”建议（`script
   `change` 事件委托写入模块级 `pubFilters`，`syncPublicationList()` 重绘列表、结果计数和
   空状态；语言切换保留筛选，打开单篇论文深链接时清空筛选以便定位目标。
 
-`src/search.js` 仍按数组索引生成深链接（`#/people/person-0` 等）。因此排序必须稳定；
-新增/删除记录会改变后续索引，这是 P0 保留的既有行为（P1 再改为 ID 深链接）。
+`src/search.js` 通过 `src/data/record-links.js` 的 `recordHref()` 生成稳定 ID 深链接（如
+`#/people/person-jie-lu`）；记录缺少 `id` 会显式失败。旧数组索引链接（`#/people/person-0`）
+只在静态旧快照中作为受控兼容别名处理（`allowIndexAlias: true`），动态 API 快照不做位置猜测。
 
 ## 8. 生成文件
 
@@ -230,8 +231,8 @@ npm run build
 ## 11. 已知限制（P0 未做）
 
 - 前端仍是单页 hash 路由，未拆成 `src/pages/components/layouts` 组件树（P1）。
-- 搜索深链接仍使用数组索引，不是稳定内容 ID（P1）；右上角关闭按钮的残留样式问题已在
-  `src/search.js` 的 `closeSearch()` 中改为同步清理，待浏览器回归复测。
+- 稳定 ID 搜索深链接已完成；旧数组索引链接仅对静态旧快照兼容，动态快照必须使用稳定 ID。
+  右上角关闭按钮的残留样式问题已在 `src/search.js` 的 `closeSearch()` 中改为同步清理，待浏览器回归复测。
 - 首页不自动展示新闻、不自动选择精选论文（P1）。
 - 研究方向详情页最多挂一个交互实验；新增实验需要同时扩展 schema 枚举与 `app.js`。
 - 论文列表已支持按年份、作者、研究方向、类型筛选；BibTeX/引用复制仍未做（P1）。
@@ -258,5 +259,5 @@ npm run build
 
 ### 12.2 隔离边界
 
-`server/`、`shared/` 和 `infra/` 用于 Payload + PostgreSQL PoC；它们不是现有静态部署的输入，现有 `tools/deploy-*` 也不会发布或迁移数据库。
+`server/`、`shared/` 和 `infra/` 用于 Payload + PostgreSQL PoC；它们不是现有静态部署的输入，静态部署工具 `tools/deploy-server.sh`/`tools/deploy-remote.sh` 不会发布或迁移数据库。动态部署入口 `tools/deploy-dynamic.sh` 是独立路径，会执行 migration/导入，见 [DYNAMIC-SITE.md](DYNAMIC-SITE.md)。
 数据库、媒体卷、真实 `.env` 和备份不得放在 `dist/`、公开 Webroot 或 Git 中。G0 未通过前，不得把生产 API 地址切换到未完成验收的 PoC。动态站的部署、数据库、备份恢复与生产闸门见 [DYNAMIC-SITE.md](DYNAMIC-SITE.md)。

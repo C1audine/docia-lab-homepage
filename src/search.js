@@ -3,8 +3,9 @@
 // The index is assembled in the browser from the same data used by the pages,
 // so static builds and the Phase 0 Public API share one search implementation.
 // Results live on the ordinary pages:
-// a link like #/people/person-0 opens the People page, scrolls to that record,
-// and flashes it briefly so the visitor can see what matched.
+// a stable-ID link like #/people/person-jie-lu opens the People page, scrolls to
+// that record, and flashes it briefly so the visitor can see what matched.
+// Legacy static snapshots may still resolve #/people/person-0 via allowIndexAlias.
 import {site} from './data/content-store.js';
 import {recordHref,routeHref} from './data/record-links.js';
 import {S,pick,currentLang,fill} from './i18n.js';

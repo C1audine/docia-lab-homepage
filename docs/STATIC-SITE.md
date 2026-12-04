@@ -353,7 +353,7 @@ npm ci && npm run build
 | `npm run build` 失败 | 先看 `validate:content` 的具体文件和字段；失败不会覆盖旧 `dist/`，修复后重试 |
 | 内容已合并但线上没变 | 是否执行了发布？是否用旧 `dist/` 直接 rsync？用 `--build` 重发或提交新 `dist/` |
 | 线上出现旧内容 | 检查发布方式是否跳过构建；核对 `<WEBROOT>.deployed` / `version.json` 和 `git log` |
-| 需要 sudo / 权限不足 | `deploy-server.sh` 需 root/sudo；远端用户需 `sudo -n true` 可用 |
+| 需要 sudo / 权限不足 | `deploy-server.sh` 需 root/sudo；远端用户需有 sudo 权限（`--bootstrap` 可能通过 `ssh -t` 提示输入密码，不要求免密） |
 | `rsync: command not found` | 服务器脚本会尝试安装；离线机器手动安装，或 `INSTALL_DEPS=0` 并预装 nginx/rsync |
 | Nginx 配置冲突 | 已有同名站点或 80 端口被占用；确认接管用 `FORCE=1`，否则改 `SITE_NAME`/`HTTP_PORT` |
 | macOS 上 rsync 参数报错 | 自带 openrsync 不支持 `--chmod`，脚本会自动回退为远端 `find ... chmod`，属正常 |

@@ -29,7 +29,7 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 静态生产站 | 在线，Nginx 静态文件；推送 GitHub 不等于发布 |
+| 静态生产站 | 生产入口由静态站提供（Nginx 静态文件）；服务器归属与线上版本以负责人确认为准；推送 GitHub 不等于发布 |
 | 静态内容 | 12 人（6 在职 / 6 校友）· 34 论文 · 3 研究方向 · 8 新闻 · 2 荣誉 · 0 相册 |
 | 静态校验/测试 | 内容校验 0 错误、11 个已知内容警告；前端/内容测试 70/70 |
 | 静态构建 | 29 个文件；`dist/` 随发布提交 |
@@ -63,7 +63,7 @@ curl -fsSL https://raw.githubusercontent.com/C1audine/docia-lab-homepage/main/to
 sudo bash /tmp/docia-bootstrap.sh --public-host <服务器IP或域名> --port 8080
 ```
 
-脚本会安装缺失的 Docker/Compose、生成随机密钥、执行 migration、空库导入、启动同源站点并完成验收。详细参数、数据库维护、备份恢复和升级见 **[DYNAMIC-SITE.md](docs/DYNAMIC-SITE.md)**。
+脚本会安装缺失的 Docker/Compose、生成随机密钥、执行 migration、空库导入、启动同源站点并完成验收。注意：从零脚本生成的 env 默认把前端绑定到 `0.0.0.0`，请配置防火墙/安全组；只允许本机访问时加 `--bind 127.0.0.1`。详细参数、数据库维护、备份恢复和升级见 **[DYNAMIC-SITE.md](docs/DYNAMIC-SITE.md)**。
 
 ### 动态站：本机 Docker 联调
 

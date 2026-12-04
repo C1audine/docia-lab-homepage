@@ -62,13 +62,16 @@ if [[ "$TABLE_COUNT" != "0" ]]; then
   echo "Refusing to restore into a non-empty public schema ($TABLE_COUNT tables). Use a fresh isolated volume." >&2
   exit 2
 fi
-"${COMPOSE[@]}" exec -T postgres pg_restore --no-owner --no-privileges -U "${POSTGRES_USER:-docia}" -d "${POSTGRES_DB:-docia_poc}" < "$BACKUP_DIR/database.dump"
 
+# Check both target volumes before writing anything, so a non-empty media volume
+# cannot leave the database half-restored.
 MEDIA_ENTRIES=$("${COMPOSE[@]}" run --rm --no-deps --entrypoint sh cms -c 'ls -A /data/media 2>/dev/null | wc -l' | tr -d '[:space:]')
 if [[ "$MEDIA_ENTRIES" != "0" ]]; then
   echo "Refusing to restore into a non-empty media volume. Use a fresh isolated volume." >&2
   exit 2
 fi
+
+"${COMPOSE[@]}" exec -T postgres pg_restore --no-owner --no-privileges -U "${POSTGRES_USER:-docia}" -d "${POSTGRES_DB:-docia_poc}" < "$BACKUP_DIR/database.dump"
 "${COMPOSE[@]}" run --rm --no-deps --entrypoint tar cms -C /data/media -xf - < "$BACKUP_DIR/media.tar"
 
 printf 'Database and media restored into isolated project %s. Start cms and run verification before enabling writes.\n' "$PROJECT"

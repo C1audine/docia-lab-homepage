@@ -13,7 +13,7 @@
 | 从零部署 staging | `sudo tools/bootstrap-dynamic-server.sh --public-host <host> --port 8080`（§3） |
 | 启动/停止/查看状态 | `deploy-dynamic.sh`、`docker compose ps`（§6） |
 | 登录后台 | `http://<host>:8080/admin`（§6.3） |
-| 编辑/发布内容 | [CMS-EDITOR-GUIDE.md](CMS-EDITOR-GUIDE.md)（§6.3） |
+| 编辑/发布内容 | [CMS-EDITOR-GUIDE.md](CMS-EDITOR-GUIDE.md)；运维操作见本手册 §6.3 |
 | 查看数据库 | `dc exec -T postgres psql ...`（§5.2） |
 | 执行 migration | `dc run --rm --no-deps cms npm run migrate`（§5.4） |
 | 备份数据库 + 媒体 | `sudo infra/scripts/backup-poc.sh`（§5.6） |
@@ -44,7 +44,7 @@ dc() { docker compose --env-file infra/.env -f infra/compose.poc.yaml "$@"; }
 
 | 组件 | 镜像/版本 | 作用 | 主机绑定 |
 | --- | --- | --- | --- |
-| `web` | Nginx 1.29 Alpine（`infra/Dockerfile.web`） | 提供 `dist/`；把 `/api/v1/public/`、`/api/`、`/admin`、`/_next/` 代理到 CMS，实现同源 | `WEB_BIND:WEB_PORT`（默认 `127.0.0.1:8080`） |
+| `web` | Nginx 1.29 Alpine（`infra/Dockerfile.web`） | 提供 `dist/`；把 `/api/v1/public/`、`/api/`、`/admin`、`/_next/` 代理到 CMS，实现同源 | `WEB_BIND:WEB_PORT`（Compose 缺省 `127.0.0.1:8080`；从零脚本生成的 env 默认 `0.0.0.0:8080`） |
 | `cms` | Payload `3.94.2` / Next `16.4.5` / React `19.2.0`，Node `24.22.3` | 中文后台、审核工作流、公开 API、媒体、BibTeX | `CMS_PORT`（默认 `127.0.0.1:3300`） |
 | `postgres` | PostgreSQL `17.12` Alpine（digest 锁定） | 内容、版本、审计、公开快照、账号、Payload 元数据 | `POSTGRES_PORT`（默认 `127.0.0.1:55432`） |
 | `importer` | 同 CMS 仓库的 one-shot 镜像（`tools` profile） | 空库时全量导入 `content/` 并生成对账报告 | 无端口，运行后退出 |
@@ -100,6 +100,7 @@ PostgreSQL（仅回环）：         127.0.0.1:55432
 - 全新 Debian 12 / Ubuntu 22.04 / 24.04；root 或 sudo；可访问 GitHub 与 Docker 官方源。
 - 宿主机**不需要**预装 Docker、Node、npm、PostgreSQL、Nginx；脚本会安装 Docker Engine + Compose plugin，Node/CMS/解析依赖都在镜像内。
 - 默认交付 **HTTP staging**；TLS 由评审过的反向代理另行提供，不是本脚本职责。
+- 从零脚本生成的 env 默认 `WEB_BIND=0.0.0.0`，前端会监听所有网卡；只允许本机访问时显式传 `--bind 127.0.0.1`。CMS 与 PostgreSQL 始终只绑定回环地址。
 
 ### 3.2 方式 A：服务器从零（推荐）
 
@@ -184,7 +185,7 @@ cp infra/.env.example infra/.env        # 使用示例占位值；仅本地
 | `POSTGRES_PASSWORD` | 随机 48 位 hex | 首次初始化卷时设置角色密码 |
 | `POSTGRES_PORT` | `55432` | 仅绑定 `127.0.0.1` |
 | `CMS_PORT` | `3300` | CMS 仅绑定 `127.0.0.1`；备份脚本也用它访问 revision |
-| `WEB_BIND` / `WEB_PORT` | `127.0.0.1` / `8080` | 前端绑定与公开端口 |
+| `WEB_BIND` / `WEB_PORT` | Compose 缺省 `127.0.0.1`；从零脚本生成 `0.0.0.0` / `8080` | 前端绑定与公开端口；`0.0.0.0` 表示监听所有网卡，必须配合防火墙/TLS 评审 |
 | `PUBLIC_SERVER_URL` | `http://<host>:8080` | 浏览器/CSRF 使用的 origin，必须与实际访问一致 |
 | `PAYLOAD_SECRET` | 随机 64 位 hex | Payload 会话/签名密钥 |
 | `DOCIA_SEED_ADMIN_EMAIL` / `_PASSWORD` | 默认邮箱 / 随机 32 位 hex | 首次导入使用的管理员；密码至少 16 位 |
@@ -367,6 +368,7 @@ ls -l <backup-dir>
 
 运维要求：
 
+- 备份脚本顺序执行 `pg_dump` 与媒体 tar 抓取，不是数据库一致性快照；写入期间两者可能有少量时间偏移。对一致性要求高的备份应先短暂停止写入。
 - 备份不能只留本机；必须复制到**加密的异机/对象存储**，并执行保留策略（脚本不自动轮转）。
 - staging 建议至少每日一次；生产（未授权）需要明确 RPO/RTO、加密密钥管理和恢复演练频率。
 - 备份包含全量内容与媒体，按敏感数据管理；不要把备份放进 Webroot、Git 或公开 bucket。
@@ -409,9 +411,12 @@ sudo env DOCIA_ENV_FILE="$PWD/infra/.env.restore" RESTORE_CONFIRM=docia-restore 
 1. 校验 `SHA256SUMS`；
 2. 构建/复用 `cms` 镜像（首次可能耗时）；
 3. 检查目标 `public` schema 表数必须为 0；
-4. 用 `pg_restore --no-owner --no-privileges` 导入；
-5. 检查目标媒体卷必须为空，再解包 `media.tar`；
-6. 输出恢复完成提示。
+4. 检查目标媒体卷必须为空；
+5. 用 `pg_restore --no-owner --no-privileges` 导入；
+6. 解包 `media.tar`；
+7. 输出恢复完成提示。
+
+第 3、4 步都在写库/写媒体之前完成，因此目标非空时不会留下半恢复的数据库。
 
 启动恢复环境的 CMS 并验证：
 
@@ -426,7 +431,7 @@ sudo env DOCIA_ENV_FILE="$PWD/infra/.env.restore" \
 
 - `curl -fsS http://127.0.0.1:3301/api/v1/public/revision` 与 manifest 记录一致；
 - `/api/v1/public/site` 中的在职/校友/论文/方向/新闻/荣誉计数与备份时一致；
-- 媒体卷文件数量与 manifest 记录/源库一致；
+- 媒体文件与备份目录的 `media.tar` 一致（`tar -tf <backup>/media.tar | wc -l`；manifest 不记录媒体计数，注意 tar 的 `./` 条目）；
 - 账号可登录、审核/发布工作流可用、BibTeX 可导出；
 - 恢复后不要对恢复库写业务数据；演练结束用同一 env 文件执行 `docker compose ... down`（保留或删除演练卷，按清理策略）。
 
@@ -547,7 +552,7 @@ sudo ./tools/deploy-dynamic.sh
 - 媒体存储在 `<project>_media-data` 卷；公开 URL 仅在当前快照引用时可用。
 - 允许 JPEG/PNG/WebP 和经审核 PDF；不要上传 SVG、可执行文件、超大原图或含不必要隐私 EXIF 的照片。
 - 上传/发布顺序：媒体库上传 → 保存草稿 → 提交审核 → 发布 → 在内容记录中引用 → 发布内容记录。
-- 备份必须同时包含数据库与媒体卷，两者要来自同一时间点（备份脚本同时抓取）。
+- 备份必须同时包含数据库与媒体卷；脚本在**同一次任务**中顺序抓取 `pg_dump` 与媒体 tar，不是原子快照。写入频繁时应在备份前短暂停写，或明确接受两者的少量偏移（见 §5.6）。
 
 ### 6.5 监控与例行检查
 
@@ -617,6 +622,7 @@ CMS_URL=http://127.0.0.1:3300 npm --prefix server run test:integration
 ### 8.1 当前安全边界
 
 - PostgreSQL 与 CMS 只绑定 `127.0.0.1`；公开流量只能经过 `web` 的同源代理。
+- 从零脚本默认把 `web` 绑定到 `0.0.0.0:8080`；这会把 HTTP 端口暴露到所有网卡，必须由防火墙/安全组限制，并在生产评审中改为受控绑定或 TLS 反向代理。
 - 后台与公开站点同源，依赖 `PUBLIC_SERVER_URL`、cookie/CSRF 和 Nginx 头设置；生产必须单独评审。
 - 单个数据库角色、无行级隔离、无 MFA/SSO、无登录限流；`content_events` 追加式但数据库管理员仍可直接改数据。
 - 媒体卷不是对象存储；没有 CDN、防盗链、病毒扫描或图片处理流水线。
