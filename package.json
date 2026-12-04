@@ -23,6 +23,7 @@
     "migrate:poc": "npm --prefix server run migrate",
     "import:poc": "npm --prefix server run import:legacy",
     "preview:poc": "node infra/scripts/preview-poc.mjs",
+    "deploy:dynamic": "bash tools/deploy-dynamic.sh",
     "deploy:server": "bash tools/deploy-server.sh",
     "deploy:remote": "bash tools/deploy-remote.sh"
   },

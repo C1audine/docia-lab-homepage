@@ -27,3 +27,4 @@ infra/backups/*
 !infra/backups/README.md
 *.tsbuildinfo
 server/.tmp-*
+.deploy/

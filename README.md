@@ -46,6 +46,65 @@ GitHub 网页演练尚未闭环。P1 仅论文筛选/统计已完成；BibTeX �
 配置 API 后，加载失败会显示双语错误与重试，不会静默使用旧静态数据。生产切换仍需域名/Nginx/TLS、正式备份、MFA、压测和负责人授权。
 详见 [实施与验证报告](docs/poc/phase-1-3-report.md)、[G0 验收记录](docs/poc/g0.md)、[真实基线](docs/poc/baseline.md) 和 [CMS 说明](server/README.md)。
 
+### 服务器一键部署（从零，推荐）
+
+目标环境：**全新 Debian 12 / Ubuntu 22.04 / 24.04 服务器**，具备 root 或 sudo、联网和源码仓库。宿主机**不需要**预装 Docker、Node.js、npm、PostgreSQL、Nginx；脚本会安装 Docker Engine/Compose，所有 Node/CMS/内容解析依赖都在 Docker 镜像构建时自动安装。
+
+从完全干净的服务器执行：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/C1audine/docia-lab-homepage/main/tools/bootstrap-dynamic-server.sh \
+  -o /tmp/docia-bootstrap.sh
+sudo bash /tmp/docia-bootstrap.sh --public-host <服务器公网IP或域名> --port 8080
+```
+
+脚本会：
+
+1. 检查 root/sudo，安装 git，并把 GitHub 仓库部署到 `/opt/docia-site`（可通过 `DOCIA_INSTALL_DIR` 改）；
+2. 缺失 Docker/Compose 时自动安装 Docker Engine 与 Compose plugin，启动 Docker 服务；
+3. 生成 `infra/.env` 随机数据库密码、Payload secret 和后台账号密码，权限 600；
+4. 启动独立 PostgreSQL、执行两版 migration；
+5. 空库时构建 importer 镜像，在容器内自动安装内容解析依赖并导入全部现有内容；已有数据时跳过；
+6. 构建 CMS 与 Nginx 前端，等待健康检查，并通过同源 `/api/v1/public` 验收；
+7. 输出站点、后台、API 地址与 revision；密码只保存在服务器 `.env`。
+
+部署完成地址：
+
+```text
+http://<服务器IP或域名>:8080/
+http://<服务器IP或域名>:8080/admin
+http://<服务器IP或域名>:8080/api/v1/public/site
+```
+
+已有仓库时也可以直接运行：
+
+```bash
+cd /opt/docia-site
+sudo ./tools/deploy-dynamic.sh --public-host <IP或域名> --port 8080
+```
+
+常用参数：
+
+| 参数 | 作用 |
+| --- | --- |
+| `--public-host HOST` | 写入浏览器/CSRF 使用的公网地址；不填时自动探测 |
+| `--port PORT` | 前端 HTTP 端口，默认 8080；可用 80 |
+| `--bind ADDRESS` | 前端绑定地址，默认 0.0.0.0 |
+| `--build-frontend` | 部署前重新构建 `dist/`（需要宿主机 npm；默认使用仓库已提交构建） |
+| `--no-build` | 复用已有 Docker 镜像 |
+| `--skip-import` | 即使空库也不导入内容 |
+| `--down` | 停止本项目的容器，保留数据库/媒体卷 |
+| `--help` | 完整帮助 |
+
+停止服务（不删除数据库和媒体）：
+
+```bash
+cd /opt/docia-site
+sudo ./tools/deploy-dynamic.sh --down
+```
+
+> 一键脚本默认交付 **HTTP staging 服务**，不是已批准的 `docia.org` 生产切换。正式上线仍需域名/TLS 反向代理、防火墙/安全组、备份异机副本、MFA、压测与负责人签字。Cloudflare/云厂商安全组需放行所配置端口；本机 UFW 若启用需执行 `ufw allow <端口>/tcp`。
+
 ### 两条并行数据路径
 
 ```mermaid
@@ -64,42 +123,29 @@ flowchart LR
 
 当前 `docia.org` 仍使用上方静态路径；下方动态路径只在隔离 Docker 环境验证。切换后数据库快照是唯一运行时内容权威，`content/` 只读归档，禁止静态文件和后台双写。
 
-### 动态 CMS 快速启动
+### 本地/手工联调（可选）
 
-前置条件：Docker Desktop；Node.js 24.22.3+；本机可选 PostgreSQL 17 客户端（用于 `pg_dump` 检查）。以下命令均在仓库根目录执行。
+本地也使用同一个自动化脚本；只要 Docker Engine 已运行即可。它同样会自动执行 migration、空库导入和完整前端启动，不需要宿主机 Node/npm。
 
 ```bash
 cp infra/.env.example infra/.env
-export DOCKER_BIN="$HOME/.docker/bin/docker"   # Homebrew 安装的 docker 不在 PATH 时
-
-# 1. 启动隔离 PostgreSQL（仅 127.0.0.1:55432）
-"$DOCKER_BIN" compose --env-file infra/.env -f infra/compose.poc.yaml up -d postgres
-
-# 2. 安装 CMS 依赖、执行 migration、导入现有真实内容
-npm --prefix server ci
-npm --prefix server run migrate
-npm --prefix server run import:legacy
-npm --prefix server run bootstrap:users
-
-# 3. 构建并启动 CMS（仅 127.0.0.1:3300）
-"$DOCKER_BIN" compose --env-file infra/.env -f infra/compose.poc.yaml up -d --build cms
-
-# 4. 可选：启动前端 + CMS 的本地同源浏览器预览
-DOCIA_POC_DYNAMIC=1 PREVIEW_PORT=8088 CMS_URL=http://127.0.0.1:3300 \
-  node infra/scripts/preview-poc.mjs
+./tools/deploy-dynamic.sh \
+  --env-file infra/.env \
+  --public-host 127.0.0.1 \
+  --bind 127.0.0.1 \
+  --port 8080
 ```
 
 入口：
 
 | 用途 | 地址 |
 | --- | --- |
-| 中文后台 | <http://127.0.0.1:3300/admin> |
-| 公开聚合数据 | <http://127.0.0.1:3300/api/v1/public/site> |
-| 内容 revision | <http://127.0.0.1:3300/api/v1/public/revision> |
-| 健康检查 | <http://127.0.0.1:3300/health> |
-| 前端同源预览（可选） | <http://127.0.0.1:8088/> |
+| 完整站点（前端 + API + 后台同源） | <http://127.0.0.1:8080/> |
+| 中文后台 | <http://127.0.0.1:8080/admin> |
+| 公开聚合数据 | <http://127.0.0.1:8080/api/v1/public/site> |
+| CMS 直连（仅本机调试） | <http://127.0.0.1:3300/health> |
 
-本地示例账号只用于隔离环境：`admin@docia.local` / `local-admin-only-2026`。真实环境必须替换 `.env` 中的全部占位值，且 `.env` 永不提交。
+`.env.example` 中的账号密码仅用于本地隔离联调；服务器从零部署会自动生成随机密码。真实 `.env` 永不提交。需要单独调试前端时仍可使用 `npm run dev` 或 `npm run preview:poc`。
 
 ### 角色与审核流程
 
@@ -172,7 +218,7 @@ npm run validate:content
 
 | 现象 | 处理 |
 | --- | --- |
-| `docker: command not found` | Docker Desktop 未加入 PATH，使用 `$HOME/.docker/bin/docker` |
+| `docker: command not found` / Docker 未运行 | 服务器直接重跑一键脚本（会自动安装/启动）；本机确认 Docker Engine 已启动 |
 | `/api` 返回 503/空响应 | 确认 PostgreSQL health、CMS health 和 `DATABASE_URL` |
 | `Address already in use` | 用 `infra/.env` 改 `CMS_PORT`/`POSTGRES_PORT`，或停止旧容器 |
 | migration 报非空数据库 | 不要在生产执行；本地重建仅用隔离卷并确认数据已备份 |
@@ -289,7 +335,9 @@ npm run dev            # 本地预览 http://127.0.0.1:8000
 `src/style.css` 的整体风格与配色保持原实现，仅做细节精修（吸底页脚、顶栏滚动阴影、
 交互实验面板自适应填充、悬停/焦点状态、移动端菜单与语言切换对齐等）。
 
-## 部署
+## 部署（当前静态生产站）
+
+> 动态网站的服务器从零一键部署见上文 [服务器一键部署](#服务器一键部署从零推荐)。以下命令仅用于**当前仍在上线的静态站**；不要把 `dist/` 静态回退当成动态数据库的内容源。
 
 站点是 `https://docia.org` 的静态 Nginx 站点，只需要静态文件服务器。
 **推送 GitHub 不会自动更新生产站点；每次上线都要手动构建并发布。**（发布前先确认 `main` 已合并、校验通过。）

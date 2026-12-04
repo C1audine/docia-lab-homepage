@@ -1,52 +1,99 @@
-# DOCIA 动态化隔离环境（PoC）
+# DOCIA 动态站点部署与运维
 
-这里是 Phase 0–3 的本地/staging 开发环境，不是生产部署配置。独立的 Compose project 使用：
+这里是 Phase 1–3 的服务器/staging 部署环境，不是 `docia.org` 生产切换配置。独立 Compose project 包含：
 
-- PostgreSQL 17.12 Alpine（镜像 digest 已在 Compose 锁定），仅绑定 `127.0.0.1:55432`；
-- Payload CMS/Next，仅绑定 `127.0.0.1:3300`；
-- 独立的 `postgres-data` 与 `media-data` 命名卷；
-- 本机 Homebrew PostgreSQL 17.12 工具用于 `pg_dump`/`psql` 检查。
+- `web`：Nginx 前端 + 同源 `/api`、`/admin`、`/_next` 网关；
+- `cms`：Payload 3.94.2 / Next 16.4.5（容器只绑定主机回环端口）；
+- `postgres`：PostgreSQL 17.12 Alpine，镜像 digest 已锁定；
+- `importer`：首次导入专用一次性镜像（`tools` profile），根内容解析依赖和 CMS 依赖在镜像内自动安装；
+- 独立 `postgres-data`、`media-data` 命名卷。
 
-不会触碰其他 Docker Compose 项目。现有 `tools/deploy-*`、生产 Nginx 和 `docia.org` 均不在本目录操作范围内。
+不会触碰其他 Docker Compose 项目、现有静态 `tools/deploy-*` 或生产 Nginx。
 
-## 首次准备
+## 从零服务器一键部署
+
+目标：全新 Debian 12 / Ubuntu 22.04/24.04，root/sudo，联网。宿主机不需要 Docker、Node、npm、PostgreSQL、Nginx。
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/C1audine/docia-lab-homepage/main/tools/bootstrap-dynamic-server.sh \
+  -o /tmp/docia-bootstrap.sh
+sudo bash /tmp/docia-bootstrap.sh --public-host <服务器IP或域名> --port 8080
+```
+
+或服务器上已有仓库：
+
+```bash
+sudo ./tools/deploy-dynamic.sh --public-host <服务器IP或域名> --port 8080
+```
+
+脚本自动完成：
+
+1. 安装 git，克隆/更新仓库到 `/opt/docia-site`；
+2. 检查 Docker/Compose，缺失时从 Docker 官方 apt 源安装 Docker Engine、Buildx 与 Compose plugin，并启动服务；
+3. 生成 `infra/.env`，随机生成 PostgreSQL 密码、Payload secret、管理员/编辑者/发布者密码，权限 600；
+4. 启动 PostgreSQL，执行两个版本化 migration；
+5. 空库时构建 `importer` 镜像并导入全部现有内容（Node/解析库在容器内自动安装）；已有数据则跳过；
+6. 构建并启动 CMS + Nginx 前端，等待健康检查；
+7. 通过同源 `/api/v1/public/revision` 和 `/site` 验收，并输出公开地址、revision 和内容计数。
+
+部署入口：
+
+```text
+前端/后台/API 同源：http://<host>:8080/
+后台：              http://<host>:8080/admin
+公开 API：          http://<host>:8080/api/v1/public/site
+```
+
+后台密码只写在服务器的 `infra/.env`。查看账号键名但不要打印到公开日志：
+
+```bash
+sudo grep '^DOCIA_.*EMAIL=' infra/.env
+sudo grep '^DOCIA_SEED_ADMIN_PASSWORD=' infra/.env   # 仅管理员本地查看
+```
+
+常用操作：
+
+```bash
+sudo ./tools/deploy-dynamic.sh --help
+sudo ./tools/deploy-dynamic.sh --public-host <host> --port 80
+sudo ./tools/deploy-dynamic.sh --down        # 保留数据库与媒体卷
+sudo ./tools/deploy-dynamic.sh               # 幂等重跑；已有内容不会重复导入
+```
+
+一键脚本输出的是 **HTTP staging 服务**。生产 HTTPS 域名、TLS、防火墙、MFA、备份和切换审批仍需单独完成。
+
+## 本地/手工检查
+
+本地 Docker 已运行时也可以用同一脚本，绑定回环地址：
 
 ```bash
 cp infra/.env.example infra/.env
-# 仅修改本地占位值；infra/.env 已 gitignore。
-export DOCKER_BIN="$HOME/.docker/bin/docker"   # Docker Desktop CLI 不在当前 PATH 时
-"$DOCKER_BIN" compose --env-file infra/.env -f infra/compose.poc.yaml up -d postgres
+./tools/deploy-dynamic.sh --env-file infra/.env --public-host 127.0.0.1 --bind 127.0.0.1 --port 8080
 ```
 
-容器状态与数据库连通性：
+容器状态、数据库连通性：
 
 ```bash
-"$DOCKER_BIN" compose --env-file infra/.env -f infra/compose.poc.yaml ps
-"$DOCKER_BIN" compose --env-file infra/.env -f infra/compose.poc.yaml exec -T postgres \
+docker compose --env-file infra/.env -f infra/compose.poc.yaml ps
+docker compose --env-file infra/.env -f infra/compose.poc.yaml exec -T postgres \
   psql -U docia -d docia_poc -c 'select version()'
 ```
 
-## 数据库迁移和种子
-
-在已设置的隔离环境变量下运行（数据库 URL 使用 `127.0.0.1:55432`）：
+手工 migration/导入（一般不需要，一键脚本已覆盖；以下需要宿主机 Node 24+）：
 
 ```bash
-DATABASE_URL='postgres://docia:docia_local_only@127.0.0.1:55432/docia_poc' \
-PAYLOAD_SECRET='local-poc-only-change-me-32-characters-minimum' \
 npm --prefix server run migrate
-
-DOCIA_SEED_CONFIRM=docia-phase0-isolated \
-DOCIA_SEED_ADMIN_EMAIL=... DOCIA_SEED_ADMIN_PASSWORD=... \
-DATABASE_URL='...' PAYLOAD_SECRET='...' \
-npm --prefix server run seed
+npm --prefix server run import:legacy
 ```
 
-种子脚本拒绝非 `docia_poc` 数据库和非本地/Compose 主机，并且不会覆盖已有版本。
+迁移导入脚本拒绝非隔离 `docia_poc` 数据库。一键部署会在容器内运行导入，报告默认写到 `.deploy/migration-reports/`（已 gitignore），不会弄脏服务器上的 Git 工作树；手工导入则写到 `server/seed/migration-report.json` 与 `docs/poc/migration-report.md`。
 
 ## 备份
 
+在 Docker 可用的服务器或开发机执行：
+
 ```bash
-DOCKER_BIN="$HOME/.docker/bin/docker" infra/scripts/backup-poc.sh
+sudo infra/scripts/backup-poc.sh
 ```
 
 默认写到 `infra/backups/<UTC时间>-docia-poc/`，内容为：
@@ -64,12 +111,13 @@ DOCKER_BIN="$HOME/.docker/bin/docker" infra/scripts/backup-poc.sh
 
 ```bash
 cp infra/.env.example infra/.env.restore
-# 修改 COMPOSE_PROJECT_NAME=docia-restore，POSTGRES_PORT/CMS_PORT 使用不同空闲端口
-DOCIA_ENV_FILE=infra/.env.restore "$DOCKER_BIN" compose \
-  --env-file infra/.env.restore -f infra/compose.poc.yaml up -d postgres
+# 修改 COMPOSE_PROJECT_NAME=docia-restore，WEB_BIND=127.0.0.1，
+# WEB_PORT/POSTGRES_PORT/CMS_PORT 使用不同空闲端口
+sudo env DOCIA_ENV_FILE="$PWD/infra/.env.restore" \
+  docker compose --env-file "$PWD/infra/.env.restore" \
+  -f "$PWD/infra/compose.poc.yaml" up -d postgres
 
-DOCIA_ENV_FILE=infra/.env.restore RESTORE_CONFIRM=docia-restore \
-  DOCKER_BIN="$HOME/.docker/bin/docker" \
+sudo env DOCIA_ENV_FILE="$PWD/infra/.env.restore" RESTORE_CONFIRM=docia-restore \
   infra/scripts/restore-poc.sh "$(pwd)/infra/backups/<backup-directory>"
 ```
 
@@ -96,6 +144,9 @@ DOCIA_POC_DYNAMIC=1 PREVIEW_PORT=8088 CMS_URL=http://127.0.0.1:3300 \
 
 真实 `.env`、备份、数据库卷和媒体内容都不进入 Git。G0/G1/G3 的实测结果记录在 `docs/poc/g0.md` 与 `docs/poc/phase-1-3-report.md`，不能用本 README 代替验收。生产恢复还必须使用加密异机副本并完成负责人签字。
 
-## Nginx 同源样例
+## Nginx 同源实现
 
-`nginx.poc.conf.example` 仅用于本机/隔离 staging 的同源验证，明确将 `/api/v1/public/`、`/api/`、`/admin` 和 `/_next/` 代理到 CMS，其余请求提供前端 `dist/`。正式域名、TLS、cookie/CSRF、缓存头与服务器资源必须在获得生产切换授权后单独设计与审查。
+- `nginx.docker.conf`：一键部署实际使用的 Nginx 配置，作为 `web` 容器提供 `dist/` 并代理 `/api/v1/public/`、`/api/`、`/admin`、`/_next/` 到 `cms:3000`；
+- `nginx.poc.conf.example`：主机 Nginx/TLS 反向代理的参考样例，仅用于 staging 预演。
+
+正式域名、TLS、cookie/CSRF、缓存头、安全组与服务器资源必须在获得生产切换授权后单独设计与审查。HTTP staging 不应直接作为 `docia.org` 生产 HTTPS 入口。

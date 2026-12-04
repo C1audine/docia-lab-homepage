@@ -1,6 +1,5 @@
 .git
 .DS_Store
-dist
 node_modules
 **/node_modules
 **/.next
@@ -9,8 +8,6 @@ node_modules
 !**/.env.example
 infra/backups
 server/media
-assets
-content
 test
 docs
 *.log

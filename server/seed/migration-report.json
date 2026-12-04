@@ -1,7 +1,7 @@
 {
   "format": "docia-legacy-import-v1",
-  "startedAt": "2026-12-04T14:39:39.596Z",
-  "sourceHead": "0f3cd5648f656d6d6dc927c80ba4bb6ce782b6bb",
+  "startedAt": "2026-12-04T15:33:56.571Z",
+  "sourceHead": "908712ba629a852ef177e2dda6cdcf293dc2dbc1",
   "status": "passed",
   "warnings": [],
   "errors": [],
@@ -135,5 +135,5 @@
     "errors": []
   },
   "publicRevision": "65",
-  "finishedAt": "2026-12-04T14:39:42.439Z"
+  "finishedAt": "2026-12-04T15:33:59.546Z"
 }

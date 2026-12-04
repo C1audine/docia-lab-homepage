@@ -26,6 +26,7 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile.cms
+      target: runtime
     restart: unless-stopped
     depends_on:
       postgres:
@@ -34,7 +35,7 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER:-docia}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-docia_poc}
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set a local PAYLOAD_SECRET of at least 32 characters}
-      PUBLIC_SERVER_URL: ${PUBLIC_SERVER_URL:-http://127.0.0.1:3300}
+      PUBLIC_SERVER_URL: ${PUBLIC_SERVER_URL:-http://127.0.0.1:8080}
       MEDIA_DIR: /data/media
       PORT: 3000
       HOSTNAME: 0.0.0.0
@@ -54,6 +55,41 @@ services:
       timeout: 4s
       retries: 40
       start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+
+  importer:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.cms
+      target: importer
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-docia}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-docia_poc}
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set a local PAYLOAD_SECRET of at least 32 characters}
+      PUBLIC_SERVER_URL: ${PUBLIC_SERVER_URL:-http://127.0.0.1:8080}
+      MEDIA_DIR: /data/media
+      DOCIA_IMPORT_CONFIRM: ${DOCIA_IMPORT_CONFIRM:-}
+      DOCIA_SOURCE_HEAD: ${DOCIA_SOURCE_HEAD:-unknown}
+      DOCIA_SEED_ADMIN_EMAIL: ${DOCIA_SEED_ADMIN_EMAIL:-}
+      DOCIA_SEED_ADMIN_PASSWORD: ${DOCIA_SEED_ADMIN_PASSWORD:-}
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      cms:
+        condition: service_healthy
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"
     security_opt:
       - no-new-privileges:true
 

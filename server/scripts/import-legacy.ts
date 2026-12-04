@@ -32,10 +32,17 @@ if (!adminEmail || !adminPassword || adminPassword.length < 16) {
 const serverDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const repositoryRoot = path.resolve(serverDir, '..')
 const startedAt = new Date().toISOString()
+const sourceHead = process.env.DOCIA_SOURCE_HEAD?.trim() || (() => {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repositoryRoot, encoding: 'utf8' }).trim()
+  } catch {
+    return 'unknown'
+  }
+})()
 const report: Record<string, any> = {
   format: 'docia-legacy-import-v1',
   startedAt,
-  sourceHead: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repositoryRoot, encoding: 'utf8' }).trim(),
+  sourceHead,
   status: 'running',
   warnings: [],
   errors: [],

@@ -30,3 +30,26 @@ USER node
 WORKDIR /app/server
 EXPOSE 3000
 CMD ["sh", "-c", "npm run migrate && npm run bootstrap:users && npm start"]
+
+# One-shot legacy importer. Build dependencies inside the image so a deployment
+# host needs only Docker and a source checkout, not a host Node/npm install.
+FROM node:24.22.3-bookworm-slim AS importer
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY scripts ./scripts
+COPY schemas ./schemas
+COPY config ./config
+COPY content ./content
+COPY assets ./assets
+COPY shared ./shared
+COPY --from=dependencies /app/server/node_modules ./server/node_modules
+COPY server/package.json server/package-lock.json ./server/
+COPY server/src ./server/src
+COPY server/scripts ./server/scripts
+COPY server/seed ./server/seed
+COPY server/tsconfig.json ./server/tsconfig.json
+RUN mkdir -p /app/docs/poc
+WORKDIR /app/server
+ENTRYPOINT ["node", "scripts/import-legacy.ts"]

@@ -1,5 +1,11 @@
 # 部署与回滚
 
+> **动态网站服务器部署（独立路径）：** 全新 Linux 服务器可使用
+> `tools/bootstrap-dynamic-server.sh` + `tools/deploy-dynamic.sh` 从零安装 Docker、
+> PostgreSQL、Payload CMS、importer 和 Nginx 前端，详见根 README 的
+> “服务器一键部署（从零）”。本文以下内容只描述**当前仍在上线的静态站**部署，不能用来
+> 部署动态 CMS 或数据库。
+
 本文档描述 P0 版本的部署方式。站点是纯静态的 hash 路由单页应用（SPA），
 Nginx 只需把 `dist/` 当作普通文件提供，不需要 Node、PHP 或数据库。
 

@@ -9,7 +9,14 @@ BACKUP_DIR=$1
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 INFRA_DIR=$(cd -- "$SCRIPT_DIR/.." && pwd)
 ENV_FILE=${DOCIA_ENV_FILE:-$INFRA_DIR/.env}
-DOCKER_BIN=${DOCKER_BIN:-$HOME/.docker/bin/docker}
+DOCKER_BIN=${DOCKER_BIN:-$(command -v docker || true)}
+if [[ -z "$DOCKER_BIN" && -x "$HOME/.docker/bin/docker" ]]; then
+  DOCKER_BIN="$HOME/.docker/bin/docker"
+fi
+if [[ -z "$DOCKER_BIN" ]]; then
+  echo "Docker CLI not found. Set DOCKER_BIN." >&2
+  exit 1
+fi
 
 if [[ ! -f "$ENV_FILE" || ! -d "$BACKUP_DIR" ]]; then
   echo "An isolated env file and a backup directory are required" >&2
@@ -24,7 +31,11 @@ for file in database.dump media.tar manifest.txt SHA256SUMS; do
 done
 (
   cd "$BACKUP_DIR"
-  shasum -a 256 -c SHA256SUMS
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c SHA256SUMS
+  else
+    shasum -a 256 -c SHA256SUMS
+  fi
 )
 
 set -a

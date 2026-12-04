@@ -19,47 +19,51 @@
 
 数据库 schema 由 Payload config 与 `src/migrations/` 唯一管理，`push: false` 已禁用开发时自动推表。
 
-## 2. 快速启动（Docker，推荐）
+## 2. 快速启动（服务器从零，一键）
 
-从仓库根目录：
+全新 Debian/Ubuntu 服务器（只需 root/sudo、GitHub 访问和网络）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/C1audine/docia-lab-homepage/main/tools/bootstrap-dynamic-server.sh \
+  -o /tmp/docia-bootstrap.sh
+sudo bash /tmp/docia-bootstrap.sh --public-host <服务器IP或域名> --port 8080
+```
+
+脚本自动安装缺失的 Docker Engine/Compose、启动 PostgreSQL、执行 migrations、在空库时通过 importer 容器自动安装解析依赖并导入全部真实内容，然后构建 CMS + Nginx 前端并做公开 API 验收。宿主机不需要 Node、npm、PostgreSQL 或 Nginx。
+
+已有仓库时：
+
+```bash
+sudo ./tools/deploy-dynamic.sh --public-host <IP或域名> --port 8080
+```
+
+- 完整站点/后台/API（同源）：`http://<host>:8080/`、`/admin`、`/api/v1/public/site`
+- CMS 直连（仅本机调试）：<http://127.0.0.1:3300/health>
+- `--down`：停止容器并保留数据库/媒体卷
+- 密码保存在服务器 `infra/.env`（随机生成、权限 600），不会打印到日志
+
+本地 Docker 联调：
 
 ```bash
 cp infra/.env.example infra/.env
-PATH="$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin:$PATH" \
-  "$HOME/.docker/bin/docker" compose --env-file infra/.env -f infra/compose.poc.yaml up -d postgres
-
-# 只用 host 工具执行迁移、导入和用户初始化（或进入容器执行）
-DATABASE_URL='postgres://docia:docia_local_only@127.0.0.1:55432/docia_poc' \
-PAYLOAD_SECRET='local-poc-only-change-me-32-characters-minimum' \
-npm --prefix server run migrate
+./tools/deploy-dynamic.sh --env-file infra/.env --public-host 127.0.0.1 --bind 127.0.0.1 --port 8080
 ```
 
-完整导入必须只对空的隔离库执行：
+## 3. 手工调试（可选）
+
+一般不需要手工执行。若要单独检查 migration 或 importer：
 
 ```bash
-DOCIA_SEED_ADMIN_EMAIL=admin@docia.local \
-DOCIA_SEED_ADMIN_PASSWORD=local-admin-only-2026 \
-DOCIA_IMPORT_CONFIRM=docia-phase1-isolated \
-npm --prefix server run import:legacy
-
-npm --prefix server run bootstrap:users
+cp infra/.env.example infra/.env
+sudo docker compose --env-file infra/.env -f infra/compose.poc.yaml up -d postgres
+sudo docker compose --env-file infra/.env -f infra/compose.poc.yaml run --rm --no-deps cms npm run migrate
+# 首次导入请使用一键脚本，或在可控的隔离库中运行 npm --prefix server run import:legacy
+sudo docker compose --env-file infra/.env -f infra/compose.poc.yaml up -d cms web
 ```
-
-然后构建并启动 CMS：
-
-```bash
-PATH="$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin:$PATH" \
-  "$HOME/.docker/bin/docker" compose --env-file infra/.env -f infra/compose.poc.yaml up -d cms
-```
-
-- 后台：<http://127.0.0.1:3300/admin>
-- 公开 aggregation：<http://127.0.0.1:3300/api/v1/public/site>
-- revision：<http://127.0.0.1:3300/api/v1/public/revision>
-- 健康检查：`/health`
 
 管理员账号来自 `DOCIA_SEED_ADMIN_*`；editor/publisher/admin 测试账号来自 `DOCIA_BOOTSTRAP_*`。真实密码不得提交，示例值仅用于隔离环境。
 
-## 3. 本机开发（不使用 Docker）
+## 4. 本机开发（不使用 Docker）
 
 ```bash
 cp .env.example .env
@@ -70,7 +74,7 @@ npm run dev
 
 `next dev` 已关闭 Next 16 的 server fast refresh（Payload 官方兼容做法）。若运行环境限制导致首个请求挂起，应优先使用 Docker 或正常本地终端，而不是关闭审核/降级 API。
 
-## 4. 内容模型
+## 5. 内容模型
 
 | 集合/Global | 职责 |
 | --- | --- |
@@ -90,7 +94,7 @@ npm run dev
 
 所有公开归属关系通过稳定 ID。作者与成员关系必须显式勾选 `memberConfirmed`；迁移中的姓氏启发式匹配不会写入 CMS。
 
-## 5. 审核与权限
+## 6. 审核与权限
 
 1. 编辑者保存草稿，提交审核时绑定一个具体 `versionId`。
 2. 提交后内容若再改变，原审核哈希失效；发布时重新校验。
@@ -114,7 +118,7 @@ global target:     {kind:"global", slug:"site-settings"}
 
 关键限制：`content-events` 不可修改/删除；`public-snapshot` 只能由发布事务写入；通用 REST 的 `draft=true` 对访客无效；公开 API 拒绝任何查询参数（包括 `draft`/`depth`）。
 
-## 6. 公开 API
+## 7. 公开 API
 
 ```text
 GET /api/v1/public/site
@@ -134,7 +138,7 @@ GET /api/v1/public/media/:id
 
 媒体 URL 只在文件仍被当前公开快照引用时返回；未发布、已撤回或未授权的媒体返回 404/403。CDN 或 Nginx 不得绕过该授权直接暴露私有媒体目录。
 
-## 7. 全量迁移与对账
+## 8. 全量迁移与对账
 
 `npm run import:legacy` 从现有 `content/` 真实数据导入：
 
@@ -162,7 +166,7 @@ GET /api/v1/public/media/:id
 - 不伪造缺失日期、中文名、毕业年份或相册照片；
 - `stochastic` 只有第四作者（零基位置 3，J. Lu）写入人工确认关系；其他作者保持外部作者顺序。
 
-## 8. 测试
+## 9. 测试
 
 ```bash
 npm test                         # 19 个契约/投影/权限/路径单测
@@ -182,7 +186,7 @@ npm run build                    # Next 生产构建
 - 真实 PNG 上传、公开授权媒体、私有路由隔离和撤回；
 - 撤回后公开列表与 revision 同步。
 
-## 9. 当前限制与未完成的生产条件
+## 10. 当前限制与未完成的生产条件
 
 - 本轮只在本地 Docker + 隔离 PostgreSQL 验证，未访问或修改生产服务器；
 - 未做多实例、限流、MFA、学校 SSO、S3、全文检索和 1000 篇规模压测；

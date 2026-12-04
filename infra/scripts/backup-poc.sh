@@ -6,7 +6,19 @@ INFRA_DIR=$(cd -- "$SCRIPT_DIR/.." && pwd)
 REPO_DIR=$(cd -- "$INFRA_DIR/.." && pwd)
 ENV_FILE=${DOCIA_ENV_FILE:-$INFRA_DIR/.env}
 BACKUP_ROOT=${1:-$INFRA_DIR/backups}
-DOCKER_BIN=${DOCKER_BIN:-$HOME/.docker/bin/docker}
+DOCKER_BIN=${DOCKER_BIN:-$(command -v docker || true)}
+if [[ -z "$DOCKER_BIN" && -x "$HOME/.docker/bin/docker" ]]; then
+  DOCKER_BIN="$HOME/.docker/bin/docker"
+fi
+if [[ -z "$DOCKER_BIN" ]]; then
+  echo "Docker CLI not found. Set DOCKER_BIN." >&2
+  exit 1
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  SHA256_CMD=(sha256sum)
+else
+  SHA256_CMD=(shasum -a 256)
+fi
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "Missing isolated env file: $ENV_FILE" >&2
@@ -60,7 +72,7 @@ if [[ -z "$IMAGE_ID" ]]; then IMAGE_ID="postgres:17.12-alpine@${POSTGRES_IMAGE:-
 CMS_CONTAINER=$("${COMPOSE[@]}" ps -q cms 2>/dev/null | tr -d '[:space:]')
 CMS_IMAGE=$("$DOCKER_BIN" inspect --format '{{.Image}}' "$CMS_CONTAINER" 2>/dev/null || true)
 if git -C "$REPO_DIR" diff --quiet HEAD --; then TREE_STATE=clean; else TREE_STATE=dirty-uncommitted; fi
-CHANGES_HASH=$(git -C "$REPO_DIR" diff HEAD --binary | shasum -a 256 | awk '{print $1}')
+CHANGES_HASH=$(git -C "$REPO_DIR" diff HEAD --binary | "${SHA256_CMD[@]}" | awk '{print $1}')
 {
   printf 'format=docia-poc-backup-v1\n'
   printf 'created_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -75,7 +87,7 @@ CHANGES_HASH=$(git -C "$REPO_DIR" diff HEAD --binary | shasum -a 256 | awk '{pri
 chmod 600 "$TMP/database.dump" "$TMP/media.tar" "$TMP/manifest.txt"
 (
   cd "$TMP"
-  shasum -a 256 database.dump media.tar manifest.txt > SHA256SUMS
+  "${SHA256_CMD[@]}" database.dump media.tar manifest.txt > SHA256SUMS
 )
 chmod 600 "$TMP/SHA256SUMS"
 
