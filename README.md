@@ -65,21 +65,58 @@ sudo bash /tmp/docia-bootstrap.sh --public-host <服务器IP或域名> --port 80
 
 脚本会安装缺失的 Docker/Compose、生成随机密钥、执行 migration、空库导入、启动同源站点并完成验收。注意：从零脚本生成的 env 默认把前端绑定到 `0.0.0.0`，请配置防火墙/安全组；只允许本机访问时加 `--bind 127.0.0.1`。详细参数、数据库维护、备份恢复和升级见 **[DYNAMIC-SITE.md](docs/DYNAMIC-SITE.md)**。
 
-### 动态站：把后台开放到公网（含加固）
+### 动态站：把后台开放到公网（含申请正式证书与加固）
 
-已有部署默认只在服务器本机可访问（`WEB_BIND=127.0.0.1`）。后台登录使用普通的管理员账号密码（自动生成于 `infra/.env`），公网开放时配 TLS 加密 + fail2ban 即可（详见 **[DYNAMIC-SITE.md](docs/DYNAMIC-SITE.md)** §3.6/§3.7）：
+已有部署默认只在服务器本机可访问（`WEB_BIND=127.0.0.1`）。后台登录就是普通的管理员账号密码（自动生成、随机强密码，存于 `infra/.env`），公网开放时配合 TLS 加密 + fail2ban 即可。完整细节见 **[DYNAMIC-SITE.md](docs/DYNAMIC-SITE.md)** §3.6/§3.7。
 
-有域名（如 docia.org，推荐——浏览器完全信任、自动续期）：
+#### 路径 A：有域名（如 docia.org，推荐）——Let's Encrypt 正式证书
+
+前置条件：① 域名的 DNS **A 记录指向服务器公网 IP**（且未套 CDN 代理）；② 服务器防火墙/安全组可放行 80 与 443 端口；③ Debian/Ubuntu 服务器、root/sudo。
 
 ```bash
-sudo ./tools/deploy-dynamic.sh --public-host <域名> --bind 0.0.0.0 --port 80     # 先以 HTTP 形态在线
-sudo ./tools/obtain-le-cert.sh --domain <域名> --email <你的邮箱>               # Let's Encrypt 正式证书
-sudo ./tools/deploy-dynamic.sh --public-host <域名> --bind 0.0.0.0 --tls --tls-port 443 --port 80
-sudo ./tools/install-fail2ban.sh                                                # 自动封禁爆破 IP
-ufw allow 443/tcp && ufw allow 80/tcp                                           # 80 用于跳转与证书续期
+cd /opt/docia-site   # 仓库所在目录
+
+# 第 1 步：先以 HTTP 公网形态上线（首次证书签发需要网关在线应答验证）
+sudo ./tools/deploy-dynamic.sh --public-host docia.org --bind 0.0.0.0 --port 80
+
+# 第 2 步：申请正式证书（免费、浏览器完全信任、无告警）
+#          --email 用于到期通知；脚本会写入 infra/tls/ 并自动安装续期钩子
+sudo ./tools/obtain-le-cert.sh --domain docia.org --email you@example.org
+
+# 第 3 步：切换到 https 标准端口（此后 https://docia.org/ 即站点地址）
+sudo ./tools/deploy-dynamic.sh --public-host docia.org --bind 0.0.0.0 --tls --tls-port 443 --port 80
+
+# 第 4 步：开启爆破封禁（5 次登录失败/10 分钟 → 封禁该 IP 1 小时）
+sudo ./tools/install-fail2ban.sh
+
+# 第 5 步：防火墙放行（80 用于 http→https 跳转与证书续期，必须一起放行）
+ufw allow 443/tcp && ufw allow 80/tcp
 ```
 
-只有 IP（自签证书，浏览器有一次性告警）：
+完成后从任何地方访问 `https://docia.org/admin`，地址栏显示锁标、无浏览器告警。上述配置（绑定/TLS/端口/访问地址）会被脚本**持久化写回 `infra/.env`**，之后的 `docker compose up -d` 与重启都保持同样的公网形态。
+
+**登录凭据**：管理员账号密码在服务器 `infra/.env` 里（首次部署自动生成、随机强密码）：
+
+```bash
+sudo grep -E '^DOCIA_SEED_ADMIN_(EMAIL|PASSWORD)=' infra/.env
+```
+
+**证书续期**：全自动（certbot 每天两次检查、到期前 30 天续期；验证经网关应答、web 容器原地 reload，**零停机**）。无需人工操作，手动体检命令：
+
+```bash
+certbot renew --dry-run && systemctl list-timers certbot
+```
+
+**fail2ban 运维**：
+
+```bash
+fail2ban-client status docia-login              # 查看封禁统计与被封 IP
+fail2ban-client set docia-login unbanip <ip>    # 误封时解封
+```
+
+#### 路径 B：只有 IP、还没有域名——自签证书
+
+浏览器会显示一次告警（每个客户端需手动接受一次；加密仍然防嗅探/防篡改）：
 
 ```bash
 sudo ./tools/make-selfsigned-cert.sh --ip <服务器公网IP> --dir infra/tls
@@ -88,7 +125,15 @@ sudo ./tools/install-fail2ban.sh
 ufw allow 8443/tcp && ufw allow 8080/tcp
 ```
 
-网关内置：登录限流（5 次/分钟/IP + 账号 5 次失败锁定）、管理/公开流量分级限流、连接数上限、安全响应头、方法过滤与超时；fail2ban 反复失败即封禁；证书自动续期零停机；CMS 与数据库仍然只绑定回环。
+#### 临时回退（关闭公网，回到仅本机访问）
+
+```bash
+sudo ./tools/deploy-dynamic.sh --public-host 127.0.0.1 --bind 127.0.0.1 --no-tls
+```
+
+#### 防线清单（公网形态默认全部生效）
+
+登录限流（5 次/分钟/IP + 账号 5 次失败锁定 10 分钟）· 管理/公开流量分级限流 · 每 IP 并发连接上限 · fail2ban 反复失败即封禁 · TLS 加密 + http→https 强制跳转 · 会话 cookie `Secure`/`HttpOnly`/`SameSite` · 安全响应头与点击劫持防护 · 方法过滤与超时防护 · 证书自动续期零停机 · CMS 与数据库仍只绑定回环（3300/55432 不对公网开放）。
 
 ### 动态站：本机 Docker 联调
 
