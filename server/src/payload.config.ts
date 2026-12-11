@@ -23,13 +23,15 @@ const secret = process.env.PAYLOAD_SECRET
 if (!secret || secret.length < 32) throw new Error('PAYLOAD_SECRET must contain at least 32 characters')
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required')
 
+const serverUrl = process.env.PUBLIC_SERVER_URL || 'http://localhost:3000'
+
 export default buildConfig({
   secret,
   admin: {
     user: 'users',
     meta: { titleSuffix: ' · DOCIA 内容管理' },
   },
-  serverURL: process.env.PUBLIC_SERVER_URL || 'http://localhost:3000',
+  serverURL: serverUrl,
   collections: [Users, People, Publications, ResearchAreas, News, Honors, GalleryAlbums, Media, ContentEvents],
   globals: [SiteSettings, HomeSettings, Recruitment, PublicSnapshot],
   endpoints: [workflowEndpoint],

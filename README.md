@@ -16,7 +16,7 @@
 
 | | 静态站（生产） | 动态站（staging） |
 | --- | --- | --- |
-| 访问入口 | <https://docia.org> | `http://<host>:8080`（由部署脚本输出） |
+| 访问入口 | <https://docia.org> | `http://<host>:8080`（`--tls` 时 `https://<host>:8443`；由部署脚本输出） |
 | 内容权威 | `content/` + `config/` + `assets/`（当前） | PostgreSQL 的 `public_snapshot`（切换后） |
 | 发布方式 | `npm run build` → 同步 `dist/` → Nginx | 后台审核发布，前端 60 秒内自动更新 |
 | 运行时依赖 | 仅 Nginx（静态文件） | web + cms + postgres + 持久卷 |
@@ -64,6 +64,18 @@ sudo bash /tmp/docia-bootstrap.sh --public-host <服务器IP或域名> --port 80
 ```
 
 脚本会安装缺失的 Docker/Compose、生成随机密钥、执行 migration、空库导入、启动同源站点并完成验收。注意：从零脚本生成的 env 默认把前端绑定到 `0.0.0.0`，请配置防火墙/安全组；只允许本机访问时加 `--bind 127.0.0.1`。详细参数、数据库维护、备份恢复和升级见 **[DYNAMIC-SITE.md](docs/DYNAMIC-SITE.md)**。
+
+### 动态站：把后台开放到公网（含加固）
+
+已有部署默认只在服务器本机可访问（`WEB_BIND=127.0.0.1`）。要公网访问后台，建议 TLS + 白名单一步完成（详见 **[DYNAMIC-SITE.md](docs/DYNAMIC-SITE.md)** §3.6/§3.7）：
+
+```bash
+sudo ./tools/make-selfsigned-cert.sh --ip <服务器公网IP> --dir infra/tls   # 有域名用正式证书
+sudo ./tools/deploy-dynamic.sh   --public-host <服务器公网IP或域名>   --bind 0.0.0.0   --tls --tls-port 8443   --admin-allow <你的常用IP或CIDR>        # 可选；不传则对全网开放
+ufw allow 8443/tcp && ufw allow 8080/tcp   # 3300/55432 保持关闭
+```
+
+网关内置登录限流、管理面/公开流量分级限流、连接数上限、安全响应头、方法过滤与超时；CMS 与数据库仍然只绑定回环。
 
 ### 动态站：本机 Docker 联调
 

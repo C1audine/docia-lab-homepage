@@ -1,5 +1,10 @@
 # PoC-only same-origin routing example. Review paths and TLS before any staging
 # use; this file is not installed by the repository and never targets production.
+#
+# Since 2026-12 the dockerized web gateway can terminate TLS itself
+# (deploy-dynamic.sh --tls; see docs/DYNAMIC-SITE.md §3.6). This host-level
+# sample remains the reference for running nginx directly on the host, e.g.
+# in front of a non-TLS gateway binding, with a real certificate.
 server {
     listen 8080;
     server_name localhost;

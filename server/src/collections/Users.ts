@@ -10,7 +10,11 @@ export const Users: CollectionConfig = {
     lockTime: 10 * 60 * 1000,
     cookies: {
       sameSite: 'Lax',
-      secure: process.env.NODE_ENV === 'production',
+      // Secure cookies are rejected by browsers on non-https origins, so the
+      // flag follows the protocol of PUBLIC_SERVER_URL (the origin visitors
+      // actually use) instead of NODE_ENV. With https:// the cookie is always
+      // Secure; plain http staging keeps login functional.
+      secure: (process.env.PUBLIC_SERVER_URL || 'http://localhost:3000').startsWith('https://'),
     },
   },
   admin: {

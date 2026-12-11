@@ -83,15 +83,15 @@ CMS 编辑/审核 ──► PostgreSQL
 ### 2.3 端口与入口
 
 ```text
-公开站点 / 后台 / API（同源）：http://<host>:8080/
-后台登录：                     http://<host>:8080/admin
+公开站点 / 后台 / API（同源）：http://<host>:8080/          （--tls 时 https://<host>:8443/，http 仅 301 跳转）
+后台登录：                     http://<host>:8080/admin       （--tls 时 https://<host>:8443/admin）
 公开聚合：                     http://<host>:8080/api/v1/public/site
 revision：                     http://<host>:8080/api/v1/public/revision
 本机调试 CMS 直连：            http://127.0.0.1:3300/health
 PostgreSQL（仅回环）：         127.0.0.1:55432
 ```
 
-`PUBLIC_SERVER_URL` 必须填写用户浏览器实际访问的 origin（协议 + 主机 + 端口），否则后台 CSRF/回调和同源判断会出错。
+`PUBLIC_SERVER_URL` 必须填写用户浏览器实际访问的 origin（协议 + 主机 + 端口），否则后台 CSRF/回调和同源判断会出错。`--tls` 启用后它自动变为 `https://<host>:<tls-port>`，会话 cookie 随之带 `Secure` 标志。公网开放步骤见 §3.6，网关内置防御见 §3.7。
 
 ## 3. 从零部署（staging）
 
@@ -151,6 +151,10 @@ cp infra/.env.example infra/.env        # 使用示例占位值；仅本地
 | `--public-host HOST` | 自动探测 | 写入 `PUBLIC_SERVER_URL` 的浏览器 origin；服务器部署建议显式指定 |
 | `--bind ADDRESS` | `0.0.0.0` | 前端绑定地址；只允许同机访问用 `127.0.0.1` |
 | `--port PORT` | `8080` | 前端公开 HTTP 端口 |
+| `--tls` / `--no-tls` | 关闭 | 网关启用/关闭 TLS（https + http→https 重定向），详见 §3.6 |
+| `--tls-port PORT` | `8443` | 公开 https 端口（443 时 URL 不带端口） |
+| `--tls-dir DIR` | `infra/tls` | 证书目录（`fullchain.pem`/`privkey.pem`，gitignored） |
+| `--admin-allow LIST` | 不限制 | 逗号分隔 IP/CIDR 白名单，只允许这些地址访问 `/admin`、`/_next` 与 `/api`（公开 API 除外），其余 403 |
 | `--no-build` | 关闭 | 复用已有 `cms`/`web`/`importer` 镜像，不触发构建 |
 | `--skip-import` | 关闭 | 空库也不导入内容 |
 | `--build-frontend` | 关闭 | 部署前在宿主机 `npm run build` 重建 `dist/`（需宿主机 npm） |
@@ -170,6 +174,67 @@ cp infra/.env.example infra/.env        # 使用示例占位值；仅本地
 | 迁移报告 | `/opt/docia-site/.deploy/migration-reports/`（gitignore） |
 | 数据库/媒体卷 | Docker 卷 `<project>_postgres-data`、`<project>_media-data` |
 | 容器/网络 | Compose project（自动生成的 env 默认 `docia-dynamic`；`.env.example` 本地示例为 `docia-poc`；脚本拒绝 `production`/`docia-production`） |
+| TLS 证书（启用 `--tls` 时） | `/opt/docia-site/infra/tls/`（gitignore，权限 600） |
+
+### 3.6 把现有回环部署切换为公网可访问（含加固）
+
+适用场景：部署已经存在，`infra/.env` 里 `WEB_BIND=127.0.0.1`、`PUBLIC_SERVER_URL=http://127.0.0.1:8080`，后台只能从服务器本机访问；现在需要从公网访问后台并加固。CMS 与 PostgreSQL 始终保持只绑定回环，公开流量只经过 `web` 同源网关。
+
+**第 1 步：生成 TLS 证书（强烈建议；无加密的公网 HTTP 后台会明文传输账号密码与会话 cookie）。**
+
+```bash
+cd /opt/docia-site
+sudo ./tools/make-selfsigned-cert.sh --ip <服务器公网IP> --dir infra/tls
+# 有域名时改用真实证书（Let's Encrypt 等），同样放到 infra/tls/：
+#   fullchain.pem + privkey.pem
+```
+
+自签证书浏览器会显示一次告警（每个客户端接受一次），但加密仍然防止凭据/会话被嗅探和中间人篡改。有域名时优先使用正规 CA 证书。
+
+**第 2 步：一次性切换为公网 + TLS（+ 可选白名单）。**
+
+```bash
+sudo ./tools/deploy-dynamic.sh \
+  --public-host <服务器公网IP或域名> \
+  --bind 0.0.0.0 \
+  --tls --tls-port 8443 \
+  --admin-allow <你的常用IP或CIDR>   # 可选；不传则后台对所有公网 IP 开放
+```
+
+脚本会：把 `WEB_BIND`、`WEB_PORT`、`WEB_TLS`、`WEB_TLS_PORT`、`DOCIA_ADMIN_ALLOW`、`PUBLIC_SERVER_URL` **写回 `infra/.env` 持久化**（之后的 `docker compose up -d` 与再执行脚本都保持同样的公网形态）；校验证书存在与有效期；重建 `cms`/`web` 容器；从宿主机通过真实公网 origin 验证 API 与 301 重定向。
+
+**第 3 步：防火墙/安全组放行。**
+
+```bash
+ufw allow 8443/tcp        # https（公网后台与站点）
+ufw allow 8080/tcp        # http，仅做 301 跳转
+# 3300（CMS）与 55432（PostgreSQL）保持不放行——它们只绑定回环。
+```
+
+**关闭公网、回到本机访问：**
+
+```bash
+sudo ./tools/deploy-dynamic.sh --public-host 127.0.0.1 --bind 127.0.0.1 --no-tls
+```
+
+不带 `--tls` 的公网 HTTP 形态仍然可用（`WEB_TLS=0`）：Payload 会话 cookie 不带 `Secure` 标志（由 `PUBLIC_SERVER_URL` 协议决定），登录可用，但**所有流量明文**，脚本会显式告警；仅建议在受控网络临时使用。
+
+### 3.7 网关内置防御（公网形态）
+
+`web` 容器（nginx）在每次启动时由 `infra/nginx-generate.sh` 按环境变量生成配置，公网形态默认包含：
+
+| 防御 | 参数（默认） | 说明 |
+| --- | --- | --- |
+| 登录限流 | `DOCIA_LIMIT_LOGIN_RPM=5` | `/api/users/login` 每 IP 5 次/分钟（burst 3）；配合 Payload 自身的 5 次失败锁定 10 分钟 |
+| 管理/API 限流 | `DOCIA_LIMIT_ADMIN_RPS=10`（burst 30） | `/admin`、`/_next`、`/api`（公开 API 除外） |
+| 公开流量限流 | `DOCIA_LIMIT_PUBLIC_RPS=30`（burst 90） | 静态站与 `/api/v1/public` |
+| 并发连接上限 | `DOCIA_LIMIT_CONN=20` | 每 IP 20 条并发连接 |
+| 管理面 CIDR 白名单 | `DOCIA_ADMIN_ALLOW`（空=开放） | 只放行列表内地址访问后台，其余 403；公开 API/静态不受影响 |
+| TLS | `WEB_TLS=1` | https + http→https 301；cookie 自动 `Secure`（随 `PUBLIC_SERVER_URL` 协议） |
+| 响应头/方法 | — | `X-Frame-Options`、`nosniff`、`Referrer-Policy`、`Permissions-Policy`；隐藏版本号；非常规方法 405 |
+| 超时 | — | header/body 10s、send 15s（slowloris 防护） |
+
+调整示例（办公室多人共享出口 IP 时放宽管理面限流）：在 `infra/.env` 设置 `DOCIA_LIMIT_ADMIN_RPS=30`、`DOCIA_LIMIT_ADMIN_BURST=90` 后重跑 `deploy-dynamic.sh` 或 `docker compose up -d --force-recreate web`。
 
 ## 4. 配置与密钥
 
@@ -185,8 +250,12 @@ cp infra/.env.example infra/.env        # 使用示例占位值；仅本地
 | `POSTGRES_PASSWORD` | 随机 48 位 hex | 首次初始化卷时设置角色密码 |
 | `POSTGRES_PORT` | `55432` | 仅绑定 `127.0.0.1` |
 | `CMS_PORT` | `3300` | CMS 仅绑定 `127.0.0.1`；备份脚本也用它访问 revision |
-| `WEB_BIND` / `WEB_PORT` | Compose 缺省 `127.0.0.1`；从零脚本生成 `0.0.0.0` / `8080` | 前端绑定与公开端口；`0.0.0.0` 表示监听所有网卡，必须配合防火墙/TLS 评审 |
-| `PUBLIC_SERVER_URL` | `http://<host>:8080` | 浏览器/CSRF 使用的 origin，必须与实际访问一致 |
+| `WEB_BIND` / `WEB_PORT` | Compose 缺省 `127.0.0.1`；从零脚本生成 `0.0.0.0` / `8080` | 前端绑定与公开端口；`0.0.0.0` 表示监听所有网卡，必须配合防火墙/TLS 评审；`deploy-dynamic.sh --bind/--port` 会持久化写回 |
+| `WEB_TLS` / `WEB_TLS_PORT` | `0` / `8443` | 网关 TLS 开关与公开 https 端口（`--tls/--tls-port` 持久化写回）；启用后 http 仅 301 跳转，cookie 自动 `Secure` |
+| `DOCIA_TLS_DIR` | `./tls`（即 `infra/tls/`） | 证书目录（`fullchain.pem`/`privkey.pem`，gitignore） |
+| `DOCIA_ADMIN_ALLOW` | 空（开放） | 管理 CIDR 白名单；只影响 `/admin`、`/_next`、`/api`（公开 API 除外） |
+| `DOCIA_LIMIT_*` | `5`/`10`/`30` 等 | 网关分级限流（登录 RPM/管理 RPS+burst/公开 RPS+burst/并发连接数），见 §3.7 |
+| `PUBLIC_SERVER_URL` | `http://<host>:8080`；`--tls` 时 `https://<host>:<port>` | 浏览器/CSRF 使用的 origin，必须与实际访问一致；决定 cookie `Secure` 标志 |
 | `PAYLOAD_SECRET` | 随机 64 位 hex | Payload 会话/签名密钥 |
 | `DOCIA_SEED_ADMIN_EMAIL` / `_PASSWORD` | 默认邮箱 / 随机 32 位 hex | 首次导入使用的管理员；密码至少 16 位 |
 | `DOCIA_SEED_CONFIRM` | `docia-phase0-isolated` | seed 脚本安全确认 |
@@ -621,11 +690,13 @@ CMS_URL=http://127.0.0.1:3300 npm --prefix server run test:integration
 
 ### 8.1 当前安全边界
 
-- PostgreSQL 与 CMS 只绑定 `127.0.0.1`；公开流量只能经过 `web` 的同源代理。
+- PostgreSQL 与 CMS 只绑定 `127.0.0.1`；公开流量只能经过 `web` 的同源代理。公网开放后这条边界不变（§3.6）。
 - 从零脚本默认把 `web` 绑定到 `0.0.0.0:8080`；这会把 HTTP 端口暴露到所有网卡，必须由防火墙/安全组限制，并在生产评审中改为受控绑定或 TLS 反向代理。
+- 公网形态的网关防御（2026-12 起，详见 §3.7）：登录/管理/公开三级限流与连接数上限；`--admin-allow` 可把后台限制到指定 CIDR；`--tls` 提供 https + 301 重定向，会话 cookie 随 `PUBLIC_SERVER_URL` 协议自动 `Secure`；Payload 侧账号 5 次失败锁定 10 分钟。这些是 staging 级别的防御，不替代生产评审。
 - 后台与公开站点同源，依赖 `PUBLIC_SERVER_URL`、cookie/CSRF 和 Nginx 头设置；生产必须单独评审。
-- 单个数据库角色、无行级隔离、无 MFA/SSO、无登录限流；`content_events` 追加式但数据库管理员仍可直接改数据。
+- 仍然没有 MFA/SSO、WAF、入侵检测与集中日志告警；单个数据库角色、无行级隔离；`content_events` 追加式但数据库管理员仍可直接改数据。公网暴露的自签 TLS 只防嗅探/篡改，不防浏览器告警误放行（钓鱼类风险），有域名后应尽快换正式证书。
 - 媒体卷不是对象存储；没有 CDN、防盗链、病毒扫描或图片处理流水线。
+- 公网部署必须保持：`infra/.env` 600 权限不入 Git；证书目录不入 Git；管理账号密码使用脚本生成的随机值并定期轮换（§5.8）；升级前先备份。
 
 ### 8.2 生产切换前必须完成（G0 闸门）
 
@@ -650,7 +721,11 @@ CMS_URL=http://127.0.0.1:3300 npm --prefix server run test:integration
 | `docker: command not found` 或 daemon 不可用 | 服务器重跑 `deploy-dynamic.sh` 自动安装/启动；本机确认 Docker Engine 已启动 |
 | 502/503/空 API | `dc ps` 看 postgres/cms health；`dc logs cms`；确认 `DATABASE_URL`、`PAYLOAD_SECRET`、端口 |
 | 页面 200 但 API 报错 | 看 Nginx 到 CMS 的代理、`PUBLIC_SERVER_URL`、CMS health；确认 `web` 镜像里的 `runtime-config.js` 指向 `/api/v1/public` |
-| 后台登录后跳回登录/CSRF 失败 | `PUBLIC_SERVER_URL` 与浏览器地址不一致（协议/主机/端口）；改 env 后 `up -d --force-recreate cms` |
+| 后台登录后跳回登录/CSRF 失败 | `PUBLIC_SERVER_URL` 与浏览器地址不一致（协议/主机/端口）；改 env 后 `up -d --force-recreate cms`。启用 `--tls` 后必须用 https 地址访问 |
+| 登录接口大量 429 | 触发网关登录限流（默认 5 次/分钟/IP）；确认不是暴力破解，必要时调 `DOCIA_LIMIT_LOGIN_RPM`。账号也会在 5 次失败后锁定 10 分钟 |
+| 后台 403 且无法登录 | 配置了 `DOCIA_ADMIN_ALLOW` 白名单，当前客户端 IP 不在列表内；改白名单或清空后 `up -d --force-recreate web` |
+| `--tls` 后 503/起不来 | 证书文件缺失或为空（`infra/tls/fullchain.pem`/`privkey.pem`）；重新生成证书后 `up -d --force-recreate web`；`docker compose logs web` 看生成器报错 |
+| https 打不开（8443 无响应） | 容器内 443 未发布或 `WEB_TLS` 未持久化：确认 `infra/.env` 有 `WEB_TLS=1`、`WEB_TLS_PORT`；安全组放行 8443；`docker compose ps` 看端口映射 |
 | `Address already in use` | 改 `WEB_PORT`/`CMS_PORT`/`POSTGRES_PORT`，或停止冲突容器/服务 |
 | `--no-build` 复用失败/镜像缺失 | 先用默认方式构建三张镜像（`deploy-dynamic.sh` 不带 `--no-build`） |
 | migration 报错/超时 | 停止升级，保留卷，恢复备份；修复 migration 后在干净 staging 重试 |

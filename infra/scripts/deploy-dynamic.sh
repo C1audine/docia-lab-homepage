@@ -15,6 +15,11 @@ ACTION=deploy
 CLI_PUBLIC_HOST=''
 CLI_WEB_BIND=''
 CLI_WEB_PORT=''
+CLI_WEB_TLS=''
+CLI_WEB_TLS_PORT=''
+CLI_TLS_DIR=''
+CLI_ADMIN_ALLOW=''
+CLI_ADMIN_ALLOW_SET=''
 
 usage() {
   cat <<'EOF'
@@ -25,6 +30,13 @@ Options:
   --public-host HOST   Public IP/domain used in browser/CSRF URLs (auto-detected if omitted)
   --bind ADDRESS       Host bind address for the frontend (default: 0.0.0.0)
   --port PORT          Public HTTP port for the frontend (default: 8080)
+  --tls                Enable TLS on the web gateway (https + http->https redirect)
+  --tls-port PORT      Public HTTPS port (default: 8443; 443 when accessible without a
+                       host port rewrite) - also used to build PUBLIC_SERVER_URL
+  --tls-dir DIR        Directory holding fullchain.pem/privkey.pem (default: infra/tls;
+                       generate with tools/make-selfsigned-cert.sh or provide real certs)
+  --admin-allow LIST   Optional comma/space separated IPs/CIDRs allowed to reach
+                       /admin, /_next and /api (public API excluded). Default: open.
   --no-build           Reuse existing cms/web/importer images
   --skip-import        Do not import content even when the database is empty
   --build-frontend     Rebuild dist/ with npm before building the web image
@@ -42,8 +54,16 @@ From-zero server flow:
 Node, CMS, content-loader and frontend libraries are installed inside Docker
 images. Host requirements: Linux, Bash, root/sudo, a source checkout and network
 access for the first install. No Docker Desktop, host Node.js or host npm needed.
-The default deployment is HTTP on port 8080; add a reviewed TLS reverse proxy for
-production. Database and CMS ports remain loopback-only.
+The default deployment is HTTP on port 8080; for public (internet-facing) access
+use --tls so admin sessions are encrypted, and restrict the admin surface with
+--admin-allow when possible. Production behind a reviewed TLS reverse proxy stays
+the recommended end state. Database and CMS ports remain loopback-only.
+
+Public exposure hardening (see docs/DYNAMIC-SITE.md §3.6-§3.7):
+  - login endpoint rate limited (5/min per IP) + Payload lockout after 5 failures
+  - admin/api and public traffic rate limited; per-IP connection cap
+  - optional CIDR allowlist for the admin surface (--admin-allow)
+  - TLS termination with http->https redirect (--tls)
 EOF
 }
 
@@ -57,6 +77,11 @@ while [[ $# -gt 0 ]]; do
     --public-host) CLI_PUBLIC_HOST=${2:?--public-host needs a value}; shift 2 ;;
     --bind) CLI_WEB_BIND=${2:?--bind needs a value}; shift 2 ;;
     --port) CLI_WEB_PORT=${2:?--port needs a value}; shift 2 ;;
+    --tls) CLI_WEB_TLS=1; shift ;;
+    --no-tls) CLI_WEB_TLS=0; shift ;;
+    --tls-port) CLI_WEB_TLS_PORT=${2:?--tls-port needs a value}; shift 2 ;;
+    --tls-dir) CLI_TLS_DIR=${2:?--tls-dir needs a path}; shift 2 ;;
+    --admin-allow) CLI_ADMIN_ALLOW=${2:?--admin-allow needs a CIDR list or 'none'}; CLI_ADMIN_ALLOW_SET=1; shift 2 ;;
     --no-build) DO_BUILD=0; shift ;;
     --skip-import) DO_IMPORT=0; shift ;;
     --build-frontend) DO_FRONTEND_BUILD=1; shift ;;
@@ -65,6 +90,8 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+# 'none' clears the admin CIDR guard
+if [[ "$CLI_ADMIN_ALLOW" == "none" ]]; then CLI_ADMIN_ALLOW=''; fi
 
 ensure_docker() {
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
@@ -141,6 +168,9 @@ if [[ ! -f "$ENV_FILE" ]]; then
   fi
   WEB_BIND=${CLI_WEB_BIND:-${WEB_BIND:-0.0.0.0}}
   WEB_PORT=${CLI_WEB_PORT:-${WEB_PORT:-8080}}
+  WEB_TLS=${CLI_WEB_TLS:-${WEB_TLS:-0}}
+  WEB_TLS_PORT=${CLI_WEB_TLS_PORT:-${WEB_TLS_PORT:-8443}}
+  DOCIA_ADMIN_ALLOW=${CLI_ADMIN_ALLOW:-${DOCIA_ADMIN_ALLOW:-}}
   PUBLIC_HOST=${CLI_PUBLIC_HOST:-${PUBLIC_HOST:-}}
   if [[ -z "$PUBLIC_HOST" ]]; then
     PUBLIC_HOST=$(curl -4 -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)
@@ -152,7 +182,13 @@ if [[ ! -f "$ENV_FILE" ]]; then
     echo "Cannot detect the server public address. Re-run with --public-host <IP-or-domain>." >&2
     exit 2
   fi
-  if [[ "$WEB_PORT" == "80" ]]; then
+  if [[ "$WEB_TLS" == "1" ]]; then
+    if [[ "$WEB_TLS_PORT" == "443" ]]; then
+      PUBLIC_SERVER_URL="https://${PUBLIC_HOST}"
+    else
+      PUBLIC_SERVER_URL="https://${PUBLIC_HOST}:${WEB_TLS_PORT}"
+    fi
+  elif [[ "$WEB_PORT" == "80" ]]; then
     PUBLIC_SERVER_URL="http://${PUBLIC_HOST}"
   else
     PUBLIC_SERVER_URL="http://${PUBLIC_HOST}:${WEB_PORT}"
@@ -168,6 +204,9 @@ POSTGRES_PORT=${POSTGRES_PORT:-55432}
 CMS_PORT=${CMS_PORT:-3300}
 WEB_BIND=${WEB_BIND}
 WEB_PORT=${WEB_PORT}
+WEB_TLS=${WEB_TLS}
+WEB_TLS_PORT=${WEB_TLS_PORT}
+DOCIA_ADMIN_ALLOW=${DOCIA_ADMIN_ALLOW}
 PUBLIC_SERVER_URL=${PUBLIC_SERVER_URL}
 PAYLOAD_SECRET=$(random_hex 32)
 DOCIA_SEED_ADMIN_EMAIL=${DOCIA_SEED_ADMIN_EMAIL:-admin@docia.local}
@@ -197,27 +236,87 @@ POSTGRES_PORT=${POSTGRES_PORT:-55432}
 CMS_PORT=${CMS_PORT:-3300}
 WEB_PORT=${CLI_WEB_PORT:-${WEB_PORT:-8080}}
 WEB_BIND=${CLI_WEB_BIND:-${WEB_BIND:-127.0.0.1}}
+WEB_TLS=${CLI_WEB_TLS:-${WEB_TLS:-0}}
+WEB_TLS_PORT=${CLI_WEB_TLS_PORT:-${WEB_TLS_PORT:-8443}}
+if [[ "$CLI_ADMIN_ALLOW_SET" == "1" ]]; then
+  DOCIA_ADMIN_ALLOW=$CLI_ADMIN_ALLOW
+else
+  DOCIA_ADMIN_ALLOW=${DOCIA_ADMIN_ALLOW:-}
+fi
+DOCIA_TLS_DIR=${CLI_TLS_DIR:-${DOCIA_TLS_DIR:-}}
+
+# Resolve the browser origin (PUBLIC_SERVER_URL) from --public-host, the existing
+# env value, or the auto-detected address, honouring TLS and ports.
 if [[ -n "$CLI_PUBLIC_HOST" ]]; then
-  if [[ "$WEB_PORT" == "80" ]]; then
-    PUBLIC_SERVER_URL="http://${CLI_PUBLIC_HOST}"
+  PUBLIC_HOST=$CLI_PUBLIC_HOST
+elif [[ -n "${PUBLIC_SERVER_URL:-}" ]]; then
+  ORIGIN_HOSTPART=${PUBLIC_SERVER_URL#*://}
+  PUBLIC_HOST=${ORIGIN_HOSTPART%%/*}
+  PUBLIC_HOST=${PUBLIC_HOST%%:*}
+else
+  PUBLIC_HOST=''
+fi
+if [[ -n "$PUBLIC_HOST" ]]; then
+  if [[ "$WEB_TLS" == "1" ]]; then
+    if [[ "$WEB_TLS_PORT" == "443" ]]; then
+      PUBLIC_SERVER_URL="https://${PUBLIC_HOST}"
+    else
+      PUBLIC_SERVER_URL="https://${PUBLIC_HOST}:${WEB_TLS_PORT}"
+    fi
+  elif [[ "$WEB_PORT" == "80" ]]; then
+    PUBLIC_SERVER_URL="http://${PUBLIC_HOST}"
   else
-    PUBLIC_SERVER_URL="http://${CLI_PUBLIC_HOST}:${WEB_PORT}"
-  fi
-elif [[ -n "$CLI_WEB_PORT" && -n "${PUBLIC_SERVER_URL:-}" ]]; then
-  EXISTING_ORIGIN=${PUBLIC_SERVER_URL%/}
-  PROTOCOL=${EXISTING_ORIGIN%%://*}
-  HOSTPORT=${EXISTING_ORIGIN#*://}
-  HOSTPART=${HOSTPORT%%/*}
-  HOSTONLY=${HOSTPART%%:*}
-  if [[ "$WEB_PORT" == "80" ]]; then
-    PUBLIC_SERVER_URL="$PROTOCOL://$HOSTONLY"
-  else
-    PUBLIC_SERVER_URL="$PROTOCOL://$HOSTONLY:$WEB_PORT"
+    PUBLIC_SERVER_URL="http://${PUBLIC_HOST}:${WEB_PORT}"
   fi
 fi
 PUBLIC_SERVER_URL=${PUBLIC_SERVER_URL:-http://127.0.0.1:$WEB_PORT}
 DOCIA_SOURCE_HEAD=${DOCIA_SOURCE_HEAD:-$(git -C "$REPO_DIR" rev-parse HEAD 2>/dev/null || echo unknown)}
-export POSTGRES_PORT CMS_PORT WEB_PORT WEB_BIND PUBLIC_SERVER_URL DOCIA_SOURCE_HEAD
+
+# Persist operator-provided overrides into the env file so later runs - and plain
+# 'docker compose --env-file infra/.env up -d' - keep the same public configuration
+# instead of silently falling back to the previously stored loopback binding.
+persist_env_key() {
+  local key=$1 value=$2
+  [[ -f "$ENV_FILE" ]] || return 0
+  if grep -q "^${key}=" "$ENV_FILE" 2>/dev/null; then
+    sed -i.bak "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+    rm -f "${ENV_FILE}.bak"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+  fi
+  chmod 600 "$ENV_FILE"
+}
+if [[ -n "$CLI_WEB_BIND" ]]; then persist_env_key WEB_BIND "$WEB_BIND"; fi
+if [[ -n "$CLI_WEB_PORT" ]]; then persist_env_key WEB_PORT "$WEB_PORT"; fi
+if [[ -n "$CLI_WEB_TLS" ]]; then persist_env_key WEB_TLS "$WEB_TLS"; fi
+if [[ -n "$CLI_WEB_TLS_PORT" ]]; then persist_env_key WEB_TLS_PORT "$WEB_TLS_PORT"; fi
+if [[ "$CLI_ADMIN_ALLOW_SET" == "1" ]]; then persist_env_key DOCIA_ADMIN_ALLOW "$DOCIA_ADMIN_ALLOW"; fi
+if [[ -n "$CLI_TLS_DIR" ]]; then persist_env_key DOCIA_TLS_DIR "$DOCIA_TLS_DIR"; fi
+if [[ -n "$CLI_PUBLIC_HOST" || -n "$CLI_WEB_PORT" || -n "$CLI_WEB_TLS" || -n "$CLI_WEB_TLS_PORT" ]]; then
+  persist_env_key PUBLIC_SERVER_URL "$PUBLIC_SERVER_URL"
+fi
+
+# TLS prerequisite check: certificates must exist before compose recreates web.
+if [[ "$WEB_TLS" == "1" ]]; then
+  TLS_DIR_RESOLVED=${DOCIA_TLS_DIR:-$INFRA_DIR/tls}
+  for CERT in "$TLS_DIR_RESOLVED/fullchain.pem" "$TLS_DIR_RESOLVED/privkey.pem"; do
+    if [[ ! -s "$CERT" ]]; then
+      echo "TLS is enabled but $CERT is missing." >&2
+      echo "Generate a staging certificate first:" >&2
+      echo "  sudo ./tools/make-selfsigned-cert.sh --ip <public-ip> --dir infra/tls" >&2
+      echo "or copy real certificates (fullchain.pem/privkey.pem) into $TLS_DIR_RESOLVED." >&2
+      exit 2
+    fi
+  done
+  if command -v openssl >/dev/null 2>&1; then
+    if ! openssl x509 -in "$TLS_DIR_RESOLVED/fullchain.pem" -noout -checkend 604800 >/dev/null 2>&1; then
+      echo "WARNING: the TLS certificate in $TLS_DIR_RESOLVED expires within 7 days." >&2
+    fi
+  fi
+fi
+
+export POSTGRES_PORT CMS_PORT WEB_PORT WEB_BIND WEB_TLS WEB_TLS_PORT DOCIA_ADMIN_ALLOW PUBLIC_SERVER_URL DOCIA_SOURCE_HEAD
+[[ -n "$DOCIA_TLS_DIR" ]] && export DOCIA_TLS_DIR
 PROJECT=${COMPOSE_PROJECT_NAME:-docia-dynamic}
 if [[ "$PROJECT" == "production" || "$PROJECT" == "docia-production" ]]; then
   echo "Refusing production-like compose project name: $PROJECT" >&2
@@ -310,12 +409,33 @@ wait_healthy cms 120
 wait_healthy web 45
 
 echo "[6/6] Verifying public site through the same-origin gateway"
-REVISION=$("${COMPOSE[@]}" exec -T web wget -qO- http://127.0.0.1/api/v1/public/revision)
-SITE_BYTES=$("${COMPOSE[@]}" exec -T web wget -qO- http://127.0.0.1/api/v1/public/site | wc -c)
-[[ "$REVISION" == *'"schemaVersion":1'* && "$SITE_BYTES" -gt 100 ]] || {
-  echo "Public API verification failed." >&2
-  exit 1
-}
+if [[ "$WEB_TLS" == "1" ]]; then
+  # TLS mode: port 80 only redirects, so verify the real public origin (https)
+  # from the host, including the http->https redirect.
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "curl is required on the host to verify a TLS deployment." >&2
+    exit 1
+  fi
+  ORIGIN=${PUBLIC_SERVER_URL%/}
+  REVISION=$(curl -k -fsS --max-time 30 "$ORIGIN/api/v1/public/revision" 2>/dev/null || true)
+  SITE_BYTES=$(curl -k -fsS --max-time 30 "$ORIGIN/api/v1/public/site" 2>/dev/null | wc -c || true)
+  REDIRECT_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "http://127.0.0.1:${WEB_PORT}/" 2>/dev/null || true)
+  [[ "$REVISION" == *'"schemaVersion":1'* && "$SITE_BYTES" -gt 100 ]] || {
+    echo "Public API verification through $ORIGIN failed." >&2
+    exit 1
+  }
+  [[ "$REDIRECT_CODE" == "301" ]] || {
+    echo "http://127.0.0.1:${WEB_PORT}/ did not answer with the expected 301 redirect (got: ${REDIRECT_CODE:-none})." >&2
+    exit 1
+  }
+else
+  REVISION=$("${COMPOSE[@]}" exec -T web wget -qO- http://127.0.0.1/api/v1/public/revision)
+  SITE_BYTES=$("${COMPOSE[@]}" exec -T web wget -qO- http://127.0.0.1/api/v1/public/site | wc -c)
+  [[ "$REVISION" == *'"schemaVersion":1'* && "$SITE_BYTES" -gt 100 ]] || {
+    echo "Public API verification failed." >&2
+    exit 1
+  }
+fi
 CURRENT_PEOPLE=$("${COMPOSE[@]}" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from people where _status='published' and membership_status='current'")
 ALUMNI=$("${COMPOSE[@]}" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from people where _status='published' and membership_status='alumni'")
 PUBLICATIONS=$("${COMPOSE[@]}" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from publications where _status='published'")
@@ -330,11 +450,37 @@ printf 'Public API  : %s/api/v1/public/site\n' "${PUBLIC_SERVER_URL%/}"
 printf 'Revision    : %s\n' "$REVISION"
 printf 'Credentials : %s (chmod 600, never commit)\n' "$ENV_FILE"
 printf 'Project     : %s\n' "$PROJECT"
+if [[ "$WEB_TLS" == "1" ]]; then
+  echo "TLS         : enabled on port ${WEB_TLS_PORT} (http:${WEB_PORT} redirects to https)."
+  if [[ -n "$DOCIA_ADMIN_ALLOW" ]]; then
+    echo "Admin guard : /admin and /api are limited to ${DOCIA_ADMIN_ALLOW}; other IPs get 403."
+  else
+    echo "Admin guard : open to all IPs; restrict with --admin-allow <cidrs> if feasible."
+  fi
+else
+  if [[ "$WEB_BIND" != "127.0.0.1" ]]; then
+    echo "WARNING     : WEB_TLS=0 - admin credentials and session cookies travel in cleartext"
+    echo "              HTTP when reachable from untrusted networks. Re-run with --tls."
+  fi
+fi
 if [[ "$WEB_BIND" == "0.0.0.0" ]]; then
-  echo "Public HTTP is bound on port ${WEB_PORT}; open it in the server firewall/security group."
-  echo "Production still requires a reviewed TLS reverse proxy for docia.org."
+  if [[ "$WEB_TLS" == "1" ]]; then
+    echo "Firewall    : open ${WEB_TLS_PORT}/tcp (and ${WEB_PORT}/tcp for the redirect) in the"
+    echo "              server firewall/security group; keep 3300/55432 closed."
+  else
+    echo "Public HTTP is bound on port ${WEB_PORT}; open it in the server firewall/security group."
+    echo "Production still requires a reviewed TLS reverse proxy for docia.org."
+  fi
 fi
 if [[ $EUID -eq 0 ]] && command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
-  echo "UFW is active. To expose this staging port: ufw allow ${WEB_PORT}/tcp"
+  if [[ "$WEB_TLS" == "1" ]]; then
+    echo "UFW is active. To expose this staging deployment: ufw allow ${WEB_TLS_PORT}/tcp && ufw allow ${WEB_PORT}/tcp"
+  else
+    echo "UFW is active. To expose this staging port: ufw allow ${WEB_PORT}/tcp"
+  fi
 fi
-echo "Dynamic deployment ready (HTTP; configure reviewed TLS for production)."
+if [[ "$WEB_TLS" == "1" ]]; then
+  echo "Dynamic deployment ready (TLS staging; reviewed reverse proxy still required for production)."
+else
+  echo "Dynamic deployment ready (HTTP; configure reviewed TLS for production)."
+fi
