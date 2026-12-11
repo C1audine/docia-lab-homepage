@@ -180,35 +180,57 @@ cp infra/.env.example infra/.env        # 使用示例占位值；仅本地
 
 适用场景：部署已经存在，`infra/.env` 里 `WEB_BIND=127.0.0.1`、`PUBLIC_SERVER_URL=http://127.0.0.1:8080`，后台只能从服务器本机访问；现在需要从公网访问后台并加固。CMS 与 PostgreSQL 始终保持只绑定回环，公开流量只经过 `web` 同源网关。
 
-**第 1 步：生成 TLS 证书（强烈建议；无加密的公网 HTTP 后台会明文传输账号密码与会话 cookie）。**
+**第 1 步：获取 TLS 证书（强烈建议；无加密的公网 HTTP 后台会明文传输账号密码与会话 cookie）。**
+
+路径 A —— 有域名（如 docia.org，推荐）：Let's Encrypt 正式证书，浏览器完全信任、无告警、自动续期。
 
 ```bash
 cd /opt/docia-site
-sudo ./tools/make-selfsigned-cert.sh --ip <服务器公网IP> --dir infra/tls
-# 有域名时改用真实证书（Let's Encrypt 等），同样放到 infra/tls/：
-#   fullchain.pem + privkey.pem
+# 1) 先以 HTTP 公网形态启动网关（首次签发需要它在线应答验证）：
+sudo ./tools/deploy-dynamic.sh --public-host <域名> --bind 0.0.0.0 --port 80
+# 2) 申请证书（写入 infra/tls/ 并安装自动续期钩子；域名 A 记录须指向本机、无 CDN）：
+sudo ./tools/obtain-le-cert.sh --domain <域名> --email <你的邮箱>
+# 3) 切换到 https 标准端口：
+sudo ./tools/deploy-dynamic.sh --public-host <域名> --bind 0.0.0.0 --tls --tls-port 443 --port 80
 ```
 
-自签证书浏览器会显示一次告警（每个客户端接受一次），但加密仍然防止凭据/会话被嗅探和中间人篡改。有域名时优先使用正规 CA 证书。
+续期全自动：certbot.timer 每天两次检查、到期前 30 天续期；验证请求经网关的 `/.well-known/acme-challenge/` 应答，证书更新后 web 容器原地 reload，**无停机**。手动检查：`certbot renew --dry-run`。
 
-**第 2 步：一次性切换为公网 + TLS（+ 可选白名单）。**
+路径 B —— 只有 IP、还没有域名：自签证书（浏览器会显示一次告警，需每个客户端手动接受一次；加密仍然防嗅探/防篡改）。
 
 ```bash
-sudo ./tools/deploy-dynamic.sh \
-  --public-host <服务器公网IP或域名> \
-  --bind 0.0.0.0 \
-  --tls --tls-port 8443 \
-  --admin-allow <你的常用IP或CIDR>   # 可选；不传则后台对所有公网 IP 开放
+sudo ./tools/make-selfsigned-cert.sh --ip <服务器公网IP> --dir infra/tls
 ```
+
+**第 2 步：一次性切换为公网 + TLS。**
+
+```bash
+# 有域名（路径 A 第 3 步）：
+sudo ./tools/deploy-dynamic.sh --public-host <域名> --bind 0.0.0.0 --tls --tls-port 443 --port 80
+# 只有 IP（路径 B）：
+sudo ./tools/deploy-dynamic.sh --public-host <服务器公网IP> --bind 0.0.0.0 --tls --tls-port 8443
+```
+
+后台登录就是普通的账号密码（管理员账号密码在 `infra/.env` 里自动生成、随机强密码）；如需叠加 IP 白名单可用 `--admin-allow <CIDR 列表>`（可选，不传即对全网开放、靠账号密码把关）。
 
 脚本会：把 `WEB_BIND`、`WEB_PORT`、`WEB_TLS`、`WEB_TLS_PORT`、`DOCIA_ADMIN_ALLOW`、`PUBLIC_SERVER_URL` **写回 `infra/.env` 持久化**（之后的 `docker compose up -d` 与再执行脚本都保持同样的公网形态）；校验证书存在与有效期；重建 `cms`/`web` 容器；从宿主机通过真实公网 origin 验证 API 与 301 重定向。
 
-**第 3 步：防火墙/安全组放行。**
+**第 3 步：防火墙/安全组放行 + fail2ban（可选）。**
 
 ```bash
+# 有域名（443 https；80 是 301 跳转 + ACME 续期验证，两者都要放行）：
+ufw allow 443/tcp && ufw allow 80/tcp
+# 只有 IP 的自签模式：
 ufw allow 8443/tcp        # https（公网后台与站点）
 ufw allow 8080/tcp        # http，仅做 301 跳转
 # 3300（CMS）与 55432（PostgreSQL）保持不放行——它们只绑定回环。
+```
+
+fail2ban（公网形态建议开启；详见 §3.7）：自动封禁反复登录失败的 IP。
+
+```bash
+sudo ./tools/install-fail2ban.sh     # 安装 + 配置 + 启动（Debian/Ubuntu）
+fail2ban-client status docia-login  # 查看封禁状态与被封 IP
 ```
 
 **关闭公网、回到本机访问：**
@@ -229,7 +251,9 @@ sudo ./tools/deploy-dynamic.sh --public-host 127.0.0.1 --bind 127.0.0.1 --no-tls
 | 管理/API 限流 | `DOCIA_LIMIT_ADMIN_RPS=10`（burst 30） | `/admin`、`/_next`、`/api`（公开 API 除外） |
 | 公开流量限流 | `DOCIA_LIMIT_PUBLIC_RPS=30`（burst 90） | 静态站与 `/api/v1/public` |
 | 并发连接上限 | `DOCIA_LIMIT_CONN=20` | 每 IP 20 条并发连接 |
-| 管理面 CIDR 白名单 | `DOCIA_ADMIN_ALLOW`（空=开放） | 只放行列表内地址访问后台，其余 403；公开 API/静态不受影响 |
+| 管理面 CIDR 白名单 | `DOCIA_ADMIN_ALLOW`（空=开放） | 只放行列表内地址访问后台，其余 403；公开 API/静态不受影响（用户已选择不启用，保留给特殊场景） |
+| fail2ban 自动封禁 | `tools/install-fail2ban.sh` | 5 次登录失败/10 分钟 → 封禁 1 小时（DOCKER-USER 链，覆盖发布端口）；基于网关访问日志 `infra/logs/docia-access.log` |
+| 正式证书 + 自动续期 | `tools/obtain-le-cert.sh` | Let's Encrypt（有域名）；ACME 验证走网关 `/.well-known/acme-challenge/`，续期零停机 |
 | TLS | `WEB_TLS=1` | https + http→https 301；cookie 自动 `Secure`（随 `PUBLIC_SERVER_URL` 协议） |
 | 响应头/方法 | — | `X-Frame-Options`、`nosniff`、`Referrer-Policy`、`Permissions-Policy`；隐藏版本号；非常规方法 405 |
 | 超时 | — | header/body 10s、send 15s（slowloris 防护） |
@@ -692,7 +716,7 @@ CMS_URL=http://127.0.0.1:3300 npm --prefix server run test:integration
 
 - PostgreSQL 与 CMS 只绑定 `127.0.0.1`；公开流量只能经过 `web` 的同源代理。公网开放后这条边界不变（§3.6）。
 - 从零脚本默认把 `web` 绑定到 `0.0.0.0:8080`；这会把 HTTP 端口暴露到所有网卡，必须由防火墙/安全组限制，并在生产评审中改为受控绑定或 TLS 反向代理。
-- 公网形态的网关防御（2026-12 起，详见 §3.7）：登录/管理/公开三级限流与连接数上限；`--admin-allow` 可把后台限制到指定 CIDR；`--tls` 提供 https + 301 重定向，会话 cookie 随 `PUBLIC_SERVER_URL` 协议自动 `Secure`；Payload 侧账号 5 次失败锁定 10 分钟。这些是 staging 级别的防御，不替代生产评审。
+- 公网形态的网关防御（2026-12 起，详见 §3.7）：登录/管理/公开三级限流与连接数上限；fail2ban 自动封禁反复登录失败的 IP（`tools/install-fail2ban.sh`）；`--tls` 提供 https + 301 重定向，会话 cookie 随 `PUBLIC_SERVER_URL` 协议自动 `Secure`；Payload 侧账号 5 次失败锁定 10 分钟。有域名时用 `tools/obtain-le-cert.sh` 换 Let's Encrypt 正式证书（自动续期）。这些是 staging 级别的防御，不替代生产评审。
 - 后台与公开站点同源，依赖 `PUBLIC_SERVER_URL`、cookie/CSRF 和 Nginx 头设置；生产必须单独评审。
 - 仍然没有 MFA/SSO、WAF、入侵检测与集中日志告警；单个数据库角色、无行级隔离；`content_events` 追加式但数据库管理员仍可直接改数据。公网暴露的自签 TLS 只防嗅探/篡改，不防浏览器告警误放行（钓鱼类风险），有域名后应尽快换正式证书。
 - 媒体卷不是对象存储；没有 CDN、防盗链、病毒扫描或图片处理流水线。
@@ -725,7 +749,11 @@ CMS_URL=http://127.0.0.1:3300 npm --prefix server run test:integration
 | 登录接口大量 429 | 触发网关登录限流（默认 5 次/分钟/IP）；确认不是暴力破解，必要时调 `DOCIA_LIMIT_LOGIN_RPM`。账号也会在 5 次失败后锁定 10 分钟 |
 | 后台 403 且无法登录 | 配置了 `DOCIA_ADMIN_ALLOW` 白名单，当前客户端 IP 不在列表内；改白名单或清空后 `up -d --force-recreate web` |
 | `--tls` 后 503/起不来 | 证书文件缺失或为空（`infra/tls/fullchain.pem`/`privkey.pem`）；重新生成证书后 `up -d --force-recreate web`；`docker compose logs web` 看生成器报错 |
-| https 打不开（8443 无响应） | 容器内 443 未发布或 `WEB_TLS` 未持久化：确认 `infra/.env` 有 `WEB_TLS=1`、`WEB_TLS_PORT`；安全组放行 8443；`docker compose ps` 看端口映射 |
+| https 打不开（8443/443 无响应） | 容器内 443 未发布或 `WEB_TLS` 未持久化：确认 `infra/.env` 有 `WEB_TLS=1`、`WEB_TLS_PORT`；安全组放行对应端口；`docker compose ps` 看端口映射 |
+| 正式证书签发失败（obtain-le-cert.sh） | 域名 A 记录是否指向本机、有无 CDN 代理；80 端口是否可达（`curl http://<域名>/healthz`）；网关是否已按 §3.6 路径 A 第 1 步以 HTTP 形态运行 |
+| 证书未自动续期 | `systemctl list-timers certbot`；`certbot renew --dry-run` 看错误；确认网关在跑且 80 端口开放；`/etc/letsencrypt/renewal-hooks/deploy/docia-gateway.sh` 存在 |
+| fail2ban 封了正常用户 | `fail2ban-client status docia-login` 看被封 IP；`fail2ban-client set docia-login unbanip <ip>` 解封；误封多因共享出口 IP 反复输错密码 |
+| fail2ban 未生效 | `fail2ban-client status docia-login` 确认 jail 活跃；`infra/logs/docia-access.log` 有新行（容器在写）；封禁规则在 DOCKER-USER 链：`iptables -L DOCKER-USER -n` |
 | `Address already in use` | 改 `WEB_PORT`/`CMS_PORT`/`POSTGRES_PORT`，或停止冲突容器/服务 |
 | `--no-build` 复用失败/镜像缺失 | 先用默认方式构建三张镜像（`deploy-dynamic.sh` 不带 `--no-build`） |
 | migration 报错/超时 | 停止升级，保留卷，恢复备份；修复 migration 后在干净 staging 重试 |

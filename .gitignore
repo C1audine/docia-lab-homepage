@@ -23,6 +23,8 @@ infra/.env
 infra/.env.*
 !infra/.env.example
 infra/tls/
+infra/logs/
+infra/letsencrypt/
 infra/backups/*
 !infra/backups/.gitkeep
 !infra/backups/README.md

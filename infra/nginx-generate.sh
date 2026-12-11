@@ -18,6 +18,12 @@
 #   DOCIA_LIMIT_PUBLIC_BURST   public burst size (default 90)
 #   DOCIA_LIMIT_CONN           concurrent connections per IP (default 20)
 #
+# The gateway writes its access log to /var/log/nginx/docia-access.log (mounted
+# from infra/logs on the host) so fail2ban can watch failed admin logins, and
+# serves /.well-known/acme-challenge/ from /var/www/certbot (mounted from
+# infra/letsencrypt) so Let's Encrypt can renew certificates over HTTP-01
+# without stopping the stack.
+#
 # Public exposure hardening provided here:
 #   - request rate limits with a strict zone for the login endpoint
 #   - per-IP connection cap against connection floods
@@ -96,10 +102,21 @@ server {
     server_name _;
     server_tokens off;
 
+    # shared access log for fail2ban (see infra/fail2ban/)
+    access_log /var/log/nginx/docia-access.log main;
+    # keep startup/runtime errors visible in docker compose logs
+    error_log /dev/stderr error;
+
     location = /healthz {
         access_log off;
         default_type text/plain;
         return 200 "ok\n";
+    }
+
+    # Let's Encrypt HTTP-01 renewal webroot (no port collision, no downtime)
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
     }
 
     location / {
@@ -140,6 +157,11 @@ fi
 cat >> "$CONF" <<'BODY'
     limit_conn docia_conn @CONN_LIMIT@;
 
+    # shared access log for fail2ban (see infra/fail2ban/)
+    access_log /var/log/nginx/docia-access.log main;
+    # keep startup/runtime errors visible in docker compose logs
+    error_log /dev/stderr error;
+
     root /usr/share/nginx/html;
     index index.html;
     client_max_body_size 12m;
@@ -163,6 +185,12 @@ cat >> "$CONF" <<'BODY'
         access_log off;
         default_type text/plain;
         return 200 "ok\n";
+    }
+
+    # Let's Encrypt HTTP-01 renewal webroot (no port collision, no downtime)
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
     }
 
     # strict zone for CMS logins; Payload also locks accounts after 5 failures

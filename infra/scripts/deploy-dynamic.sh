@@ -64,6 +64,8 @@ Public exposure hardening (see docs/DYNAMIC-SITE.md §3.6-§3.7):
   - admin/api and public traffic rate limited; per-IP connection cap
   - optional CIDR allowlist for the admin surface (--admin-allow)
   - TLS termination with http->https redirect (--tls)
+  - real certificates: tools/obtain-le-cert.sh (Let's Encrypt, auto-renewal)
+  - brute-force bans: tools/install-fail2ban.sh (watch infra/logs/docia-access.log)
 EOF
 }
 

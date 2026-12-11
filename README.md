@@ -67,15 +67,28 @@ sudo bash /tmp/docia-bootstrap.sh --public-host <服务器IP或域名> --port 80
 
 ### 动态站：把后台开放到公网（含加固）
 
-已有部署默认只在服务器本机可访问（`WEB_BIND=127.0.0.1`）。要公网访问后台，建议 TLS + 白名单一步完成（详见 **[DYNAMIC-SITE.md](docs/DYNAMIC-SITE.md)** §3.6/§3.7）：
+已有部署默认只在服务器本机可访问（`WEB_BIND=127.0.0.1`）。后台登录使用普通的管理员账号密码（自动生成于 `infra/.env`），公网开放时配 TLS 加密 + fail2ban 即可（详见 **[DYNAMIC-SITE.md](docs/DYNAMIC-SITE.md)** §3.6/§3.7）：
+
+有域名（如 docia.org，推荐——浏览器完全信任、自动续期）：
 
 ```bash
-sudo ./tools/make-selfsigned-cert.sh --ip <服务器公网IP> --dir infra/tls   # 有域名用正式证书
-sudo ./tools/deploy-dynamic.sh   --public-host <服务器公网IP或域名>   --bind 0.0.0.0   --tls --tls-port 8443   --admin-allow <你的常用IP或CIDR>        # 可选；不传则对全网开放
-ufw allow 8443/tcp && ufw allow 8080/tcp   # 3300/55432 保持关闭
+sudo ./tools/deploy-dynamic.sh --public-host <域名> --bind 0.0.0.0 --port 80     # 先以 HTTP 形态在线
+sudo ./tools/obtain-le-cert.sh --domain <域名> --email <你的邮箱>               # Let's Encrypt 正式证书
+sudo ./tools/deploy-dynamic.sh --public-host <域名> --bind 0.0.0.0 --tls --tls-port 443 --port 80
+sudo ./tools/install-fail2ban.sh                                                # 自动封禁爆破 IP
+ufw allow 443/tcp && ufw allow 80/tcp                                           # 80 用于跳转与证书续期
 ```
 
-网关内置登录限流、管理面/公开流量分级限流、连接数上限、安全响应头、方法过滤与超时；CMS 与数据库仍然只绑定回环。
+只有 IP（自签证书，浏览器有一次性告警）：
+
+```bash
+sudo ./tools/make-selfsigned-cert.sh --ip <服务器公网IP> --dir infra/tls
+sudo ./tools/deploy-dynamic.sh --public-host <服务器公网IP> --bind 0.0.0.0 --tls --tls-port 8443
+sudo ./tools/install-fail2ban.sh
+ufw allow 8443/tcp && ufw allow 8080/tcp
+```
+
+网关内置：登录限流（5 次/分钟/IP + 账号 5 次失败锁定）、管理/公开流量分级限流、连接数上限、安全响应头、方法过滤与超时；fail2ban 反复失败即封禁；证书自动续期零停机；CMS 与数据库仍然只绑定回环。
 
 ### 动态站：本机 Docker 联调
 

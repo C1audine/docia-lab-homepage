@@ -108,6 +108,10 @@ services:
       # (gitignored; generate with tools/make-selfsigned-cert.sh or provide
       # real ones). Harmless empty mount when WEB_TLS=0.
       - ${DOCIA_TLS_DIR:-./tls}:/etc/nginx/tls:ro
+      # Shared access log for fail2ban (host: infra/logs/docia-access.log)
+      - ${DOCIA_LOG_DIR:-./logs}:/var/log/nginx
+      # Let's Encrypt HTTP-01 challenge webroot (host: infra/letsencrypt)
+      - ${DOCIA_LE_WEBROOT:-./letsencrypt}:/var/www/certbot
     security_opt:
       - no-new-privileges:true
 
