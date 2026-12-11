@@ -1,8 +1,9 @@
 # DOCIA 网站开发者指南
 
-本文档描述 P0 模块化后的实现。目标是：**内容可维护、构建可重复、前端行为不变**。
-前端页面、路由、CSS 和交互实验算法没有重写；数据来源从手写 `dist/site.config.js`
-换成了 `content/` + 构建脚本。
+访客端入口为 `src/app.tsx`，页面位于 `src/pages/`，共用组件位于 `src/components/`，
+共享数据类型与快照客户端位于 `src/data/`。Vite 将 React 应用打包为 `dist/app.js`。
+动态 Web 镜像从源码构建应用，访客端读取 Next.js 和 Payload CMS 提供的 PostgreSQL 公开快照。
+文件预览使用构建生成的本地内容，`dist/` 已加入 Git 忽略规则。
 
 ## 1. 架构
 
@@ -20,18 +21,18 @@ content/ + config/presentation.yaml
              ├─ index.html（SEO/JSON-LD/noscript）
              ├─ site.config.js（AUTO-GENERATED）
              ├─ site.webmanifest / robots.txt / sitemap.xml
-             └─ src/ 前端资源 + 被引用的 content 图片
+             ├─ app.js（Vite 打包 React 访客端）
+             └─ CSS、运行时配置、前端资源和被引用的内容图片
 ```
 
-- **唯一内容权威**：`content/`（图片在 `assets/`）。
+- **内容来源**：静态模式读取 `content/` 与 `assets/`，动态模式读取发布后的数据库快照。
 - **唯一前端源码**：`src/`。`dist/` 是生成物，不手改。
-- **兼容层**：`src/app.js`、`src/search.js`、`src/i18n.js` 仍按旧的 `site` 对象渲染；
-  适配器负责把新模型映射成旧结构，避免一次性重写页面。
-- **筛选与统计**：`src/publication-filters.js` 是不碰 DOM 的纯函数模块，从兼容数据生成
-  年份/作者/研究方向/类型选项并执行筛选；`src/publication-stats.js` 同样是纯模块，
-  生成年度堆叠柱状图与无障碍表格；`src/app.js` 只负责渲染和事件。
-- **研究实验**：`src/experiment.js`（网络负载均衡）、`src/experiment-distributed.js`
-  （分布式梯度下降）和 `src/experiment-optimizer.js`（梯度下降/动量/Nesterov）各自导出
+- **兼容层**：React 页面、站内搜索和双语模块共用 `site` 数据结构。文件内容适配器和 CMS
+  公开快照分别从各自的数据源生成这个结构。
+- **筛选与统计**：`src/features/publications/filters.ts` 从公开论文生成年份、作者、研究方向
+  和类型选项并执行筛选。同目录的 `statistics.ts` 生成年度堆叠柱状图与无障碍表格。
+- **研究实验**：`src/features/experiments/` 下的 `experiment.ts`（网络负载均衡）、
+  `experiment-distributed.ts`（分布式梯度下降）和 `experiment-optimizer.ts`（梯度下降、动量和 Nesterov）各自导出
   `render*` 与 `mount*`，由研究方向 Markdown 的 `demo:` 字段选择挂载。三者共用
   `.research-demo` 外壳（`demo-head`、`demo-toolbar`、`demo-visual`、`demo-stats`），
   新实验应复用这些类，避免再出现一套独立样式。
@@ -152,9 +153,9 @@ schema 错误会给出字段路径、问题说明和“修复”建议（`script
   （metadata 显式声明与作者匹配结果的并集），`authorList` 按 BibTeX 顺序给出
   `{name, member?}`；`member` 通过“姓 + 名首字母”与全部人物（含校友）匹配，重名时不猜。
   显式 metadata 优先；这是对需求 §5.4.2 的临时偏差（用户决定保留），补齐 `members` 后可移除。
-- `people[].name` / `alumni[].name`：从字符串变为 `{en, zh}`，由 `app.js` 的 `pick()` 读取。
+- `people[].name` / `alumni[].name`：使用 `{en, zh}` 双语对象，由 `src/i18n.ts` 的 `pick()` 读取。
 
-`src/app.js` 的改动保持最小：
+访客端页面行为：
 
 - 姓名在 `initials()` / `escapeHtml()` 之前先 `pick()`；
 - 首页根据 `site.home` 的开关/条数渲染：research、selected_publications、moments；
@@ -167,11 +168,10 @@ schema 错误会给出字段路径、问题说明和“修复”建议（`script
 - 精选论文在存在 `selected` 字段时只取 `selected: true`；没有该字段时保持旧行为（全部）；
 - Publications 顶部先渲染 `renderPublicationStats()` 的年度统计，再渲染筛选条；
   统计始终基于全部论文，不随筛选变化；
-- Publications 筛选：`publicationFilterPanel()` 用 `buildPublicationFacets()` 生成四个下拉框，
-  `change` 事件委托写入模块级 `pubFilters`，`syncPublicationList()` 重绘列表、结果计数和
-  空状态；语言切换保留筛选，打开单篇论文深链接时清空筛选以便定位目标。
+- Publications 筛选用 `buildPublicationFacets()` 生成四个下拉框。React 更新列表、结果计数
+  和空状态。语言切换保留筛选，打开单篇论文深链接时清空筛选以便定位目标。
 
-`src/search.js` 通过 `src/data/record-links.js` 的 `recordHref()` 生成稳定 ID 深链接（如
+`src/features/search/` 通过 `src/data/record-links.ts` 的 `recordHref()` 生成稳定 ID 深链接（如
 `#/people/person-jie-lu`）；记录缺少 `id` 会显式失败。旧数组索引链接（`#/people/person-0`）
 只在静态旧快照中作为受控兼容别名处理（`allowIndexAlias: true`），动态 API 快照不做位置猜测。
 
@@ -179,16 +179,23 @@ schema 错误会给出字段路径、问题说明和“修复”建议（`script
 
 - `dist/index.html`：`src/index.html` 模板 + 内容生成的 `<head>` SEO/分享卡片/JSON-LD、
   noscript 静态摘要、品牌名/学校名。
-- `dist/site.config.js`：兼容数据，唯一的旧前端数据入口。
+- `dist/app.js`：Vite 构建的 React 访客端入口。
+- `dist/site.config.js`：静态模式的站点数据。
+- `dist/runtime-config.js`：运行时内容来源配置，由动态 Web 镜像设为同源 API。
 - `dist/site.webmanifest`：名称、语言、主题色、图标。
 - `dist/robots.txt`：sitemap 地址。
 - `dist/sitemap.xml`：中英文入口 + hreflang。
-- 其余 JS/CSS/字体/图片：从 `src/` 和 `assets/` 复制。
+- `dist/style.css` 和图片等静态资源从 `src/` 和 `assets/` 复制。
 
 ## 9. 命令
 
+本地推荐 Node.js 26.15.0 LTS。使用 nvm 时，可在仓库根目录运行 `nvm use` 选择 CI 同用的
+`.nvmrc` 版本。根目录的 `package-lock.json` 锁定访客端和内容构建依赖，
+`server/package-lock.json` 锁定 CMS 依赖。
+
 ```bash
 npm ci
+npm run typecheck
 npm run validate:content
 npm run build:content   # 只生成 dist/site.config.js
 npm run build           # 完整 dist/
@@ -196,12 +203,21 @@ npm run dev             # 构建 + 本地预览 + 监听重建
 npm test
 ```
 
-`npm run dev` 使用 Node 内置 `http`，不引入额外服务；默认 `127.0.0.1:8000`。
+`npm run dev` 使用 Vite 构建，监听源码并重建。使用 Node 内置 HTTP 服务预览，默认
+`127.0.0.1:8000`。
+
+要通过同源代理联调本地 CMS，先启动 CMS 并构建访客端，再运行以下命令：
+
+```bash
+DOCIA_POC_DYNAMIC=1 CMS_URL=http://127.0.0.1:3000 npm run preview:poc
+```
+
+默认访问 `http://127.0.0.1:8088`。代理会将 `/admin` 和 `/api/` 转给
+`CMS_URL`，并提供启用同源公开 API 的运行时配置。
 
 ### 重新生成首页地形图
 
-实验区的地形/下降轨迹由原有 Python 工具生成，输出到 **`src/assets/`**（源文件），
-再由构建复制到 `dist/assets/`：
+实验区的地形图和下降轨迹由 Python 工具生成，图像作为静态素材复制，轨迹由 Vite 打包进访客端：
 
 ```bash
 python3 -m venv .venv
@@ -210,35 +226,34 @@ python3 -m venv .venv
 npm run build
 ```
 
-生成文件是 `src/assets/landscape.webp` 和 `src/assets/descent.js`。不要直接改 `dist/assets/` 下的副本。
+生成文件是 `src/assets/landscape.webp` 和 `src/features/experiments/descent.ts`。
 
 ## 10. 扩展指引
 
 - 新内容类型：先加 `schemas/<type>.schema.json`，再在 `content.js` 中加载/校验/排序，
   然后在适配器中决定是否映射到旧前端；不要直接在页面里解析文件。
 - 新图片目录：在 `content.js` 校验路径，在 `collectMedia()` 加入复制规则。
-- 新首页区块：在 `home.yaml` 增加开关/条数，`app.js` 读取 `site.home`，并同步文档。
-- 新研究实验：新增 `src/experiment-<name>.js`（导出 render/mount），在
-  `schemas/research.schema.json` 的 `demo` 枚举与 `app.js` 的 `researchDemos` 注册类型，
+- 新首页区块：在 `home.yaml` 增加开关和条数，由首页组件读取 `site.home`，并同步文档。
+- 新研究实验：在 `src/features/experiments/` 添加 TypeScript 模块（导出 render/mount），在
+  `schemas/research.schema.json` 的 `demo` 枚举与 `src/pages/HomeResearchPages.tsx` 注册类型，
   再在研究方向的 front matter 写 `demo: <name>`。
 - 新增字段：更新 schema、模板、用户手册；如果是展示字段，再改适配器。
-- 新增论文筛选维度：适配器先输出所需字段，再扩展 `src/publication-filters.js` 的
-  `buildPublicationFacets()` / `filterPublications()`，在 `app.js` 的 `publicationFilterPanel()`
-  加下拉框，并同步 i18n 文案与测试。选项必须从数据推导，不要写死。
-- **不要**把内容写回 `src/i18n.js`；UI 文案才属于 i18n。
+- 新增论文筛选维度：由静态适配器和 CMS 公开快照输出所需字段，再扩展
+  `src/features/publications/filters.ts` 以及论文页面组件，并同步双语文案和测试。
+- 界面文案保存在 `src/i18n.ts`，可发布内容分别通过 CMS 或静态内容文件维护。
 - **不要**在 `dist/` 手改；下一次构建会覆盖。
 
 ## 11. 已知限制（P0 未做）
 
 - 前端仍是单页 hash 路由，未拆成 `src/pages/components/layouts` 组件树（P1）。
 - 稳定 ID 搜索深链接已完成；旧数组索引链接仅对静态旧快照兼容，动态快照必须使用稳定 ID。
-  右上角关闭按钮的残留样式问题已在 `src/search.js` 的 `closeSearch()` 中改为同步清理，待浏览器回归复测。
+  右上角关闭按钮的残留样式由搜索模块的关闭流程同步清理。
 - 首页不自动展示新闻、不自动选择精选论文（P1）。
 - 研究方向详情页最多挂一个交互实验；新增实验需要同时扩展 schema 枚举与 `app.js`。
 - 论文列表已支持按年份、作者、研究方向、类型筛选；BibTeX/引用复制仍未做（P1）。
 - 荣誉已有 2 条记录、相册为 0 张照片；页面代码保留，添加记录后重新构建即可显示。
-- 项目页、Issue 表单、更多 SEO 尚未实施。独立 CMS 已在本地/staging 完成 Phase 1–3，见 [server/README.md](../server/README.md)；生产站尚未切换。
-- 生产部署仍需手动同步 `dist/`；部署入口、环境要求与回滚步骤见 [STATIC-SITE.md](STATIC-SITE.md)。
+- 项目页、Issue 表单、更多 SEO 尚未实施。独立 CMS 的开发方式见 [server/README.md](../server/README.md)。
+- 当前发布与回滚见 [动态站运维手册](DYNAMIC-SITE.md)。
 
 ## 12. 动态化迁移 Phase 1–3（本地/staging）
 
@@ -247,17 +262,18 @@ npm run build
 
 ### 12.1 前端内容入口
 
-- `src/data/content-store.js` 保存当前唯一公开快照；页面、搜索和实验通过 ES module live binding 读取同一对象。
-- `src/data/content-client.js` 在任何页面初始化前验证 `{schemaVersion, revision, data}`。动态模式只接受 Public API 的兼容 DTO，不直接接受 Payload 通用响应。
-- `src/runtime-config.js` 是部署时开关。默认空字符串明确表示沿用现有静态构建；PoC 可设为同源 `/api/v1/public`。
+- `src/data/content-store.ts` 保存当前公开快照。页面、搜索和实验使用同一份数据。
+- `src/data/content-client.ts` 在页面初始化前验证 `{schemaVersion, revision, data}`。动态模式使用 Public API 的兼容 DTO。
+- 构建生成 `dist/runtime-config.js`。默认留空以读取静态数据，动态 Web 镜像和同源预览代理将值设为 `/api/v1/public`。
 - 一旦配置 API，网络错误、HTTP 错误或契约错误都会显示中英文错误和重试按钮，**不会静默回退到 `dist/site.config.js`**。该文件也不允许放数据库凭据、管理员 token 或私密配置。
-- 为保证异步内容先就位，`src/experiment.js` 不再于模块求值时固定读取实验配置，而是在 render/mount 时读取当前快照。
+- 实验模块在 render/mount 时读取当前快照，以便等待异步内容加载。
 
 动态模式已实现 60 秒 revision 轮询、窗口 focus 立即检查、搜索缓存失效、持久 ID 深链接和活动实验的延迟更新提示。内容更新不会触发前端 build；管理员发布后，新请求即读取新 revision。
 
-生产切换前仍必须移除构建期 HTML/SEO 中可能陈旧的内容摘要，并完成正式 SSR/SEO 策略、Nginx 同源路由、TLS、备份和负责人授权。当前验证范围见 [poc/phase-1-3-report.md](poc/phase-1-3-report.md)。
+历史动态化验收范围见 [poc/phase-1-3-report.md](poc/phase-1-3-report.md)。
 
 ### 12.2 隔离边界
 
-`server/`、`shared/` 和 `infra/` 用于 Payload + PostgreSQL PoC；它们不是现有静态部署的输入，静态部署工具 `tools/deploy-server.sh`/`tools/deploy-remote.sh` 不会发布或迁移数据库。动态部署入口 `tools/deploy-dynamic.sh` 是独立路径，会执行 migration/导入，见 [DYNAMIC-SITE.md](DYNAMIC-SITE.md)。
-数据库、媒体卷、真实 `.env` 和备份不得放在 `dist/`、公开 Webroot 或 Git 中。G0 未通过前，不得把生产 API 地址切换到未完成验收的 PoC。动态站的部署、数据库、备份恢复与生产闸门见 [DYNAMIC-SITE.md](DYNAMIC-SITE.md)。
+`server/`、`shared/` 和 `infra/` 分别存放 CMS、公开 API 契约和容器部署配置。
+`tools/deploy-dynamic.sh` 会执行数据库迁移，并在数据库为空时导入本地素材。数据库、媒体卷、真实 `.env` 和备份
+不得放在 `dist/`、公开 Webroot 或 Git 中。部署、备份与恢复见 [动态站运维手册](DYNAMIC-SITE.md)。

@@ -46,6 +46,7 @@ const publication = {
     { displayName: 'J. Lu', memberConfirmed: true, member: { id: 1 } },
   ],
   relatedMembers: [{ id: 1 }, { id: 2 }],
+  relatedResearch: [{ id: 40 }, { id: 41 }, 40],
   selected: true,
   order: 1,
   ...published,
@@ -151,13 +152,19 @@ test('公开投影排除草稿和未来新闻', () => {
 })
 
 test('只有已确认作者位置才产生成员关联，外部作者保持顺序', () => {
-  const publicationView = projection().site.publications[0] as any
+  const publicationView = projection().site.publications[0]
   assert.deepEqual(publicationView.authorList, [
     { name: 'C. Qiu' },
-    { name: 'J. Lu', member: '1' },
+    { name: 'J. Lu', member: 'jie-lu' },
   ])
   assert.equal(publicationView.authors, 'C. Qiu and J. Lu')
-  assert.deepEqual(publicationView.members, ['1'])
+  assert.deepEqual(publicationView.members, ['jie-lu'])
+})
+
+test('公开论文关系使用前端筛选所需的稳定 slug，排除未发布的关联', () => {
+  const site = projection().site
+  assert.deepEqual(site.publications[0].members, [person.slug])
+  assert.deepEqual(site.publications[0].research, [researchArea.slug])
 })
 
 test('私有邮箱、草稿图片和非公开字段不进入 DTO', () => {

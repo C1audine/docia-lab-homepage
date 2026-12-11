@@ -2,6 +2,7 @@ import {
   emptyLegacySite,
   type BilingualText,
   type LegacySite,
+  type PublicPublication,
 } from '../../../shared/public-contract.ts'
 import {
   formatAuthorList,
@@ -43,6 +44,18 @@ function byOrderThenId(a: Doc, b: Doc): number {
 
 function isPublished(doc: Doc): boolean {
   return doc?._status === 'published' && doc?.review?.state === 'published'
+}
+
+/**
+ * Payload 的关系字段可能返回记录对象或数据库 ID。先统一取出数据库 ID，
+ * 再从已发布记录索引中查出公开 slug，供前端和成员或研究方向条目匹配。
+ * 已撤回、尚未发布和缺失的关系会被过滤。去重时保留首次出现的位置。
+ */
+function publicSlugs(relations: unknown[], publishedById: Map<string, Doc>): string[] {
+  const slugs = relations
+    .map((relation) => publishedById.get(relationId(relation))?.slug as string | undefined)
+    .filter((slug): slug is string => Boolean(slug))
+  return [...new Set(slugs)]
 }
 
 function safeUrl(value: unknown): string {
@@ -101,6 +114,10 @@ function publicMedia(
   return `/api/v1/public/media/${encodeURIComponent(id)}`
 }
 
+/**
+ * 把 CMS 中的发布记录投影为公开站点所需的字段，同时生成公开媒体白名单和
+ * BibTeX 导出。调用方在发布事务中把三项写入同一份快照。
+ */
 export function buildPublicProjection(input: {
   siteSettings: Doc
   homeSettings: Doc
@@ -114,30 +131,29 @@ export function buildPublicProjection(input: {
 }): PublicProjection {
   const now = input.now || new Date()
   const people = input.people.filter(isPublished).sort(byOrderThenId)
+  const researchAreas = input.researchAreas.filter(isPublished).sort(byOrderThenId)
   const publications = input.publications.filter(isPublished).sort((a, b) =>
     Number(b.year || 0) - Number(a.year || 0) || byOrderThenId(a, b))
-  const peopleIds = new Set(people.map((person) => relationId(person)))
-  const publicationIds = new Set(publications.map((publication) => relationId(publication)))
+  // 关系查询使用数据库 ID，生成的公开条目和筛选值使用对应记录的稳定标识。
   const publicationById = new Map(publications.map((publication) => [relationId(publication), publication]))
   const peopleById = new Map(people.map((person) => [relationId(person), person]))
+  const researchById = new Map(researchAreas.map((area) => [relationId(area), area]))
   const media: Record<string, StoredMedia> = {}
   const bibtex: Record<string, string> = {}
 
-  const projectedPublications = publications.map((publication) => {
-    const authors = (publication.authors || []).map((author: Doc) => ({
+  const projectedPublications = publications.map((publication): PublicPublication => {
+    const authors = ((publication.authors || []) as Doc[]).map((author) => ({
       displayName: String(author.displayName || ''),
       memberConfirmed: author.memberConfirmed === true,
       member: relationId(author.member),
     }))
-    const authorList = authors.map((author: Doc) => {
-      const result: Doc = { name: author.displayName }
-      const member = author.memberConfirmed ? relationId(author.member) : ''
-      if (member && peopleIds.has(member)) result.member = member
-      return result
+    // 作者顺序随题录保留。只有显式确认且成员已发布的作者关系才附带成员 slug。
+    const authorList = authors.map((author) => {
+      const member: string | undefined = author.memberConfirmed ? peopleById.get(author.member)?.slug : undefined
+      return { name: author.displayName, ...(member ? { member } : {}) }
     })
-    const relatedMembers = (publication.relatedMembers || [])
-      .map(relationId)
-      .filter((id: string) => peopleIds.has(id))
+    // 论文编辑页还能单独维护关联成员。这些关系用于筛选，作者位置仍由作者列表决定。
+    const relatedMembers = publicSlugs(publication.relatedMembers || [], peopleById)
     const doi = publication.doi ? normalizeDoi(publication.doi) : ''
     const exportInput: BibtexPublication = {
       citationKey: String(publication.citationKey),
@@ -166,10 +182,10 @@ export function buildPublicProjection(input: {
       url: safeUrl(publication.url) || (doi ? `https://doi.org/${doi}` : ''),
       selected: publication.selected === true,
       kind: String(publication.entryType),
-      research: [],
+      research: publicSlugs(publication.relatedResearch || [], researchById),
       members: [...new Set([
         ...relatedMembers,
-        ...authorList.map((author: Doc) => author.member).filter(Boolean),
+        ...authorList.flatMap((author) => author.member ? [author.member] : []),
       ])],
       links: (publication.links || []).map((link: Doc) => ({
         label: String(link.label || ''),
@@ -178,13 +194,11 @@ export function buildPublicProjection(input: {
     }
   })
 
-  const projectedResearch = input.researchAreas
-    .filter(isPublished)
-    .sort(byOrderThenId)
+  const projectedResearch = researchAreas
     .map((area) => {
       const relatedPublications = (area.relatedPublications || [])
         .map(relationId)
-        .filter((id: string) => publicationIds.has(id))
+        .filter((id: string) => publicationById.has(id))
       const firstKey = relatedPublications
         .map((id: string) => publicationById.get(id)?.citationKey)
         .find(Boolean)
@@ -235,7 +249,7 @@ export function buildPublicProjection(input: {
     .map((item) => {
       const relatedPublications = (item.relatedPublications || [])
         .map(relationId)
-        .filter((id: string) => publicationIds.has(id))
+        .filter((id: string) => publicationById.has(id))
       const first = relatedPublications.map((id: string) => publicationById.get(id)).find(Boolean)
       const firstDoi = first?.doi ? normalizeDoi(first.doi) : ''
       const image = publicMedia(item.image, media)

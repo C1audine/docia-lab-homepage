@@ -1,33 +1,39 @@
+# npm 依赖、站点构建产物与类型检查缓存
 node_modules/
-.build-tmp/
-.venv/
-.DS_Store
-*.log
-
-# dist/ is generated but intentionally tracked: the current static deployment
-# serves the committed files, so a release commit must include the built site.
-
-# 本地部署配置（含真实主机信息，绝不提交；示例见 tools/deploy.env.example）
-tools/deploy.env
-
-# 仓库根目录可能存在的部署配置（同样不提交）
-.deploy.env
-
-# 动态化 PoC 的本地密钥、构建缓存、私有媒体与备份
-server/.env
-server/.env.*
-!server/.env.example
-server/.next/
-server/media/
-infra/.env
-infra/.env.*
-!infra/.env.example
-infra/tls/
-infra/logs/
-infra/letsencrypt/
-infra/backups/*
-!infra/backups/.gitkeep
-!infra/backups/README.md
+/dist/
+/.build-tmp/
+/server/.next/
+.vite/
 *.tsbuildinfo
-server/.tmp-*
-.deploy/
+
+# 本地测试、日志与编辑器文件
+coverage/
+*.log
+.DS_Store
+.idea/
+*.iml
+.venv/
+
+# 本地环境变量与部署配置。保留仓库提供的示例。
+/.env
+/.env.*
+!/.env.example
+/.deploy.env
+/tools/deploy.env
+/server/.env
+/server/.env.*
+!/server/.env.example
+/infra/.env
+/infra/.env.*
+!/infra/.env.example
+
+# 运行环境的数据与报告。备份目录只保留说明和占位文件。
+/.deploy/
+/server/media/
+/server/.tmp-*
+/infra/tls/
+/infra/logs/
+/infra/letsencrypt/
+/infra/backups/*
+!/infra/backups/.gitkeep
+!/infra/backups/README.md

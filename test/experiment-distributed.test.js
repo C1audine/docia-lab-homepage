@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createProblem,simulateDgd,renderDistributedDemo} from '../src/experiment-distributed.js';
+import {createProblem,simulateDgd,renderDistributedDemo} from '../src/features/experiments/experiment-distributed.ts';
 
 const INITIAL_ESTIMATES = [3.2, -1.8, 2.4, -2.6, 1.4, -3.0, 2.8, -0.6];
 

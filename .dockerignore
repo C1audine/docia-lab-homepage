@@ -1,5 +1,10 @@
 .git
+.idea
 .DS_Store
+dist
+.build-tmp
+.deploy
+.deploy.env
 node_modules
 **/node_modules
 **/.next
@@ -7,7 +12,11 @@ node_modules
 **/.env.*
 !**/.env.example
 infra/backups
+infra/letsencrypt
+infra/logs
+infra/tls
 server/media
+tools/deploy.env
 test
 docs
 *.log

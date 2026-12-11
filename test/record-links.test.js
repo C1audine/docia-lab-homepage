@@ -7,7 +7,7 @@ import {
   recordTarget,
   resolveRecordTarget,
   routeHref
-} from '../src/data/record-links.js';
+} from '../src/data/record-links.ts';
 
 test('持久 ID 路由会安全编码并稳定解码', () => {
   assert.equal(encodeRouteSegment('a/b & c'), 'a%2Fb%20%26%20c');

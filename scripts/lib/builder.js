@@ -1,12 +1,10 @@
-import { mkdir, readFile, rename, rm, writeFile, copyFile } from 'node:fs/promises';
-import { dirname, join, relative } from 'node:path';
-import { PATHS, exists, walkFiles, escapeHtml, escapeXml, toPosix } from './util.js';
+import { copyFile, cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { PATHS, exists, walkFiles, escapeHtml, escapeXml } from './util.js';
 import { collectMedia } from './content.js';
 import { renderSiteConfig } from '../adapters/legacy-config.js';
 
-const SOURCE_STATIC_FILES = new Set([
-  'index.html', 'robots.txt', 'sitemap.xml', 'site.webmanifest'
-]);
+const PASSTHROUGH_FILES = ['.nojekyll', 'style.css'];
 
 const BASE_ASSETS = {
   mark: './assets/mark.svg',
@@ -25,29 +23,22 @@ export async function buildSite(model, { dataOnly = false, staging = join(PATHS.
   }
 
   await rm(PATHS.build, { recursive: true, force: true });
-  await mkdir(staging, { recursive: true });
-  const files = [];
-
-  for (const file of await walkFiles(PATHS.src)) {
-    const name = relative(PATHS.src, file);
-    if (SOURCE_STATIC_FILES.has(toPosix(name))) continue;
-    const target = join(staging, name);
-    await mkdir(dirname(target), { recursive: true });
-    await copyFile(file, target);
-    files.push(toPosix(name));
-  }
+  await buildFrontend(staging);
+  await Promise.all(PASSTHROUGH_FILES.map(name => copyFile(join(PATHS.src, name), join(staging, name))));
+  await cp(join(PATHS.src, 'assets'), join(staging, 'assets'), { recursive: true });
 
   for (const media of collectMedia(model)) {
     const source = join(PATHS.assets, media.type, media.file);
     const target = join(staging, 'assets', media.type, media.file);
     await mkdir(dirname(target), { recursive: true });
     await copyFile(source, target);
-    files.push(`assets/${media.type}/${media.file}`);
   }
 
   const indexTemplate = await readFile(join(PATHS.src, 'index.html'), 'utf8');
   const generated = {
     'index.html': renderFromTemplate(indexTemplate, model),
+    // 静态构建默认读取 site.config.js。动态镜像和本地代理会提供同源 API 地址。
+    'runtime-config.js': "window.__DOCIA_CONTENT_API__ = window.__DOCIA_CONTENT_API__ || '';\n",
     'site.config.js': config,
     'site.webmanifest': renderManifest(model),
     'robots.txt': renderRobots(model),
@@ -55,11 +46,35 @@ export async function buildSite(model, { dataOnly = false, staging = join(PATHS.
   };
   for (const [name, content] of Object.entries(generated)) {
     await writeFile(join(staging, name), content, 'utf8');
-    files.push(name);
   }
 
+  const files = await walkFiles(staging);
   await swapDist(staging);
   return { files: files.length };
+}
+
+async function buildFrontend(staging) {
+  const [{ build }, { default: react }] = await Promise.all([
+    import('vite'),
+    import('@vitejs/plugin-react')
+  ]);
+  // 保留现有 HTML 模板负责 SEO 元数据、无脚本摘要和内容模式配置。
+  // Vite 只编译 TypeScript 入口，生成两种站点共用的 app.js。
+  await build({
+    configFile: false,
+    root: PATHS.src,
+    publicDir: false,
+    base: './',
+    plugins: [react()],
+    build: {
+      outDir: staging,
+      emptyOutDir: false,
+      rolldownOptions: {
+        input: join(PATHS.src, 'app.tsx'),
+        output: { entryFileNames: 'app.js' }
+      }
+    }
+  });
 }
 
 async function atomicWrite(file, content) {

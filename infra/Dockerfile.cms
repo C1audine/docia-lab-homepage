@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Isolated DOCIA CMS image. Build context is the repository root so the shared
 # public contract is available to Next, matching the documented source layout.
-FROM node:24.22.3-bookworm-slim AS dependencies
+FROM node:26.15.0-bookworm-slim AS dependencies
 WORKDIR /app/server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -17,7 +17,7 @@ ENV DATABASE_URL=postgres://build:build@127.0.0.1:1/build_only
 ENV PAYLOAD_SECRET=build-only-secret-at-least-32-characters-long
 RUN npm --prefix server run build
 
-FROM node:24.22.3-bookworm-slim AS runtime
+FROM node:26.15.0-bookworm-slim AS runtime
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
@@ -33,7 +33,7 @@ CMD ["sh", "-c", "npm run migrate && npm run bootstrap:users && npm start"]
 
 # One-shot legacy importer. Build dependencies inside the image so a deployment
 # host needs only Docker and a source checkout, not a host Node/npm install.
-FROM node:24.22.3-bookworm-slim AS importer
+FROM node:26.15.0-bookworm-slim AS importer
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./

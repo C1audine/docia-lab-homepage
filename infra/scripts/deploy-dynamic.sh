@@ -39,7 +39,7 @@ Options:
                        /admin, /_next and /api (public API excluded). Default: open.
   --no-build           Reuse existing cms/web/importer images
   --skip-import        Do not import content even when the database is empty
-  --build-frontend     Rebuild dist/ with npm before building the web image
+  --build-frontend     Also generate a local preview in dist/ with host npm
   --down               Stop/remove this project's containers (volumes retained)
   --help               Show this help
 
@@ -332,20 +332,16 @@ if [[ "$ACTION" == down ]]; then
   exit 0
 fi
 
-if [[ ! -f "$REPO_DIR/dist/index.html" ]]; then
-  echo "Missing dist/index.html. Run 'npm run build' before deployment." >&2
-  exit 1
-fi
-
+# 按需另外生成宿主机预览文件。动态 Web 镜像有自己的源码构建阶段。
 if [[ "$DO_FRONTEND_BUILD" == 1 ]]; then
   if command -v npm >/dev/null 2>&1; then
-    if [[ ! -d "$REPO_DIR/node_modules" ]]; then
+    if [[ ! -f "$REPO_DIR/node_modules/vite/package.json" || ! -f "$REPO_DIR/node_modules/@vitejs/plugin-react/package.json" ]]; then
       echo "Installing host frontend dependencies for --build-frontend..."
-      (cd "$REPO_DIR" && npm ci --omit=dev --no-audit --no-fund)
+      (cd "$REPO_DIR" && npm ci --include=dev --no-audit --no-fund)
     fi
     (cd "$REPO_DIR" && npm run build)
   else
-    echo "Cannot build frontend: npm is unavailable. Using checked-in dist/." >&2
+    echo "Skipping the optional host frontend build: npm is unavailable. The web image builds the frontend from source." >&2
   fi
 fi
 
@@ -421,13 +417,20 @@ if [[ "$WEB_TLS" == "1" ]]; then
   ORIGIN=${PUBLIC_SERVER_URL%/}
   REVISION=$(curl -k -fsS --max-time 30 "$ORIGIN/api/v1/public/revision" 2>/dev/null || true)
   SITE_BYTES=$(curl -k -fsS --max-time 30 "$ORIGIN/api/v1/public/site" 2>/dev/null | wc -c || true)
-  REDIRECT_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "http://127.0.0.1:${WEB_PORT}/" 2>/dev/null || true)
+  # 只绑定特定网卡时，使用它的地址验证重定向。通配监听可通过对应的回环地址验证。
+  HTTP_PROBE_HOST=$WEB_BIND
+  case "$WEB_BIND" in
+    0.0.0.0) HTTP_PROBE_HOST=127.0.0.1 ;;
+    ::|'[::]') HTTP_PROBE_HOST='[::1]' ;;
+  esac
+  HTTP_PROBE_URL="http://${HTTP_PROBE_HOST}:${WEB_PORT}/"
+  REDIRECT_CODE=$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --max-time 15 "$HTTP_PROBE_URL" 2>/dev/null || true)
   [[ "$REVISION" == *'"schemaVersion":1'* && "$SITE_BYTES" -gt 100 ]] || {
     echo "Public API verification through $ORIGIN failed." >&2
     exit 1
   }
   [[ "$REDIRECT_CODE" == "301" ]] || {
-    echo "http://127.0.0.1:${WEB_PORT}/ did not answer with the expected 301 redirect (got: ${REDIRECT_CODE:-none})." >&2
+    echo "$HTTP_PROBE_URL did not answer with the expected 301 redirect (got: ${REDIRECT_CODE:-none})." >&2
     exit 1
   }
 else

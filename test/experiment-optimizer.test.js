@@ -6,7 +6,7 @@ import {
   mountOptimizerDemo,
   renderOptimizerDemo,
   runOptimizer
-} from '../src/experiment-optimizer.js';
+} from '../src/features/experiments/experiment-optimizer.ts';
 
 const START = [-2.6, 1.7];
 const START_DISTANCE = Math.hypot(START[0], START[1]);

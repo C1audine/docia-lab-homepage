@@ -29,7 +29,7 @@ export default buildConfig({
   secret,
   admin: {
     user: 'users',
-    meta: { titleSuffix: ' · DOCIA 内容管理' },
+    meta: { titleSuffix: '- DOCIA 内容管理' },
   },
   serverURL: serverUrl,
   collections: [Users, People, Publications, ResearchAreas, News, Honors, GalleryAlbums, Media, ContentEvents],

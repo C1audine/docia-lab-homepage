@@ -93,11 +93,11 @@ hero:
 
 # 供构建脚本生成 <head> 中的 SEO / 分享卡片 / JSON-LD，不参与页面可见文字
 seo:
-  title: DOCIA Lab · Distributed Optimization & Control | ShanghaiTech
+  title: DOCIA Lab - Distributed Optimization & Control | ShanghaiTech
   description: DOCIA Lab at ShanghaiTech University studies distributed optimization, multi-agent coordination, and control for large-scale networked systems.
   keywords: DOCIA Lab, ShanghaiTech University, distributed optimization, multi-agent systems, optimization algorithms, control theory, 上海科技大学, 分布式优化, 多智能体
   author: DOCIA Lab, ShanghaiTech University
-  og_title: DOCIA Lab · Distributed Optimization & Control
+  og_title: DOCIA Lab - Distributed Optimization & Control
   og_description: Distributed optimization, multi-agent coordination, and control for large-scale networked systems at ShanghaiTech University.
   og_image_alt: "DOCIA Lab at ShanghaiTech University: decision, optimization, and control for intelligent agents."
   website_description: Research, people, publications, news, and lab moments from DOCIA Lab at ShanghaiTech University.

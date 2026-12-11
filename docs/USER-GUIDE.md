@@ -1,13 +1,14 @@
-# DOCIA 静态站内容维护手册（非技术版）
+# DOCIA 本地预览与导入素材编辑指南
 
-本手册面向不需要写程序、但需要更新当前**静态生产站**内容的同学。动态站（Payload CMS 后台）的内容编辑见 [CMS-EDITOR-GUIDE.md](CMS-EDITOR-GUIDE.md)；两套内容路径在切换生产前不得混用。
+本手册说明如何编辑仓库中的本地预览文件与空库导入素材。线上成员、论文和新闻的更新在 Payload CMS 后台完成。
+编辑和发布操作见 [CMS 编辑指南](CMS-EDITOR-GUIDE.md)。
 
 你只需要：
 
 1. 在 GitHub 网页上编辑 `content/` 里的文件；
 2. 上传图片到 `assets/` 下对应目录；
 3. 提交 Pull Request（PR），等待自动检查和负责人审核；
-4. 合并后由负责人发布。
+4. 合并后可重新构建本地预览。线上更新通过 CMS 提交审核。
 
 不需要编辑 `.js`、`.css`、`dist/`，也不需要登录服务器。
 
@@ -167,15 +168,15 @@ Publications 页顶部的年度统计图同样由 `publications.bib` 自动生�
 4. 填写 `title.en`（必填）、`title.zh`、可选 `summary`。
 5. 正文用：
 
-```markdown
-## English
+   ```markdown
+   ## English
 
-English text.
+   English text.
 
-## 中文
+   ## 中文
 
-中文正文。
-```
+   中文正文。
+   ```
 
 6. 如果新闻对应一篇论文，填 `related_publications: [引用键]`，页面会自动带出论文链接；不要手写重复链接。
 7. 图片（可选）放到 `assets/news/<新闻-id>/`，`image` 写 `<新闻-id>/<文件名>`。
@@ -296,7 +297,7 @@ moments:
 
 ## 10. 提交前自检
 
-如果本地有 Node.js 20+：
+本地构建建议使用与 CI 一致的 Node.js 26.15.0 LTS：
 
 ```bash
 npm ci
