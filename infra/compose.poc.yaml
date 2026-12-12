@@ -2,7 +2,7 @@ name: ${COMPOSE_PROJECT_NAME:-docia-poc}
 
 services:
   postgres:
-    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:18.7-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-docia_poc}
@@ -12,9 +12,10 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      # 18 起使用版本化数据目录，旧卷须先迁移。
+      - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-docia} -d ${POSTGRES_DB:-docia_poc}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-docia} -d ${POSTGRES_DB:-docia_poc}"]
       interval: 2s
       timeout: 2s
       retries: 30
@@ -39,6 +40,8 @@ services:
       MEDIA_DIR: /data/media
       PORT: 3000
       HOSTNAME: 0.0.0.0
+      # 已迁移站点沿用原账号，禁止根据旧初始化配置重建已删除的管理员。
+      DOCIA_PRESERVE_USERS: ${DOCIA_PG_VOLUME:+1}
       DOCIA_BOOTSTRAP_EDITOR_EMAIL: ${DOCIA_BOOTSTRAP_EDITOR_EMAIL:-}
       DOCIA_BOOTSTRAP_EDITOR_PASSWORD: ${DOCIA_BOOTSTRAP_EDITOR_PASSWORD:-}
       DOCIA_BOOTSTRAP_PUBLISHER_EMAIL: ${DOCIA_BOOTSTRAP_PUBLISHER_EMAIL:-}
@@ -117,4 +120,5 @@ services:
 
 volumes:
   postgres-data:
+    name: ${DOCIA_PG_VOLUME:-${COMPOSE_PROJECT_NAME}_postgres-data}
   media-data:

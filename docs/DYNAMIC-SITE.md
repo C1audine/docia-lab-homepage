@@ -1,6 +1,9 @@
 # 动态站运维手册（Payload CMS + PostgreSQL）
 
-> 适用范围：本仓库的动态站点——Nginx 同源前端 + Payload 3 CMS + PostgreSQL 17 + 首次导入镜像 + 持久卷。
+> **旧库升级**　保留原 `infra/.env`，使用 `./tools/deploy-dynamic.sh` 自动迁移 PostgreSQL 17 至 18.7。
+> 首次升级需短暂停写和额外磁盘空间，详见第 6.2 节。直接运行 Compose 不会执行跨版本迁移。
+>
+> 适用范围：本仓库的动态站点——Nginx 同源前端 + Payload 3 CMS + PostgreSQL 18 + 首次导入镜像 + 持久卷。
 >
 > 动态站是当前发布方式。下文端口和域名为示例，正式环境的配置与发布版本以负责人的记录为准。更新验收见第 8 节。
 >
@@ -43,9 +46,9 @@ dc() { docker compose --env-file infra/.env -f infra/compose.poc.yaml "$@"; }
 
 | 组件 | 镜像/版本 | 作用 | 主机绑定 |
 | --- | --- | --- | --- |
-| `web` | Nginx 1.29 Alpine（`infra/Dockerfile.web`） | 提供 React `19.3.1`、TypeScript `7.0.2` 和 Vite `8.4.2` 的访客端；把 `/api/v1/public/`、`/api/`、`/admin`、`/_next/` 代理到 CMS，实现同源 | `WEB_BIND:WEB_PORT`（Compose 缺省 `127.0.0.1:8080`；从零脚本生成的 env 默认 `0.0.0.0:8080`） |
+| `web` | Nginx 1.30.9 Alpine（`infra/Dockerfile.web`） | 提供 React `19.3.1`、TypeScript `7.0.2` 和 Vite `8.4.2` 的访客端；把 `/api/v1/public/`、`/api/`、`/admin`、`/_next/` 代理到 CMS，实现同源 | `WEB_BIND:WEB_PORT`（Compose 缺省 `127.0.0.1:8080`；从零脚本生成的 env 默认 `0.0.0.0:8080`） |
 | `cms` | Payload `3.96.0`、Next.js `16.5.1`、React `19.3.1`，Node `26.15.0` | 中文后台、审核工作流、公开 API、媒体、BibTeX | `CMS_PORT`（默认 `127.0.0.1:3300`） |
-| `postgres` | PostgreSQL `17.12` Alpine（digest 锁定） | 内容、版本、审计、公开快照、账号、Payload 元数据 | `POSTGRES_PORT`（默认 `127.0.0.1:55432`） |
+| `postgres` | PostgreSQL `18.7` Alpine（digest 锁定） | 内容、版本、审计、公开快照、账号、Payload 元数据 | `POSTGRES_PORT`（默认 `127.0.0.1:55432`） |
 | `importer` | 同 CMS 仓库的 one-shot 镜像（`tools` profile） | 空库时全量导入 `content/` 并生成对账报告 | 无端口，运行后退出 |
 | 卷 | `<project>_postgres-data`、`<project>_media-data` | 数据库与媒体持久化 | — |
 
@@ -120,9 +123,9 @@ sudo bash /tmp/docia-bootstrap.sh --public-host <服务器IP或域名> --port 80
 
 1. 检查/安装 Docker Engine + Compose plugin，启动 daemon；
 2. 没有 env 文件时自动生成 `infra/.env`（随机密钥、权限 600）；
-3. 启动 PostgreSQL 并执行 migration；
-4. 空库时构建/复用 importer 镜像，导入全部内容并复制迁移报告到 `.deploy/migration-reports/`；
-5. 从源码构建并启动 CMS + Nginx 前端，等待 healthcheck；
+3. 检查已有容器的数据库主版本，启动 PostgreSQL 并构建 CMS 和 Web 镜像；
+4. 仅首次导入前预先建表并构建或复用 importer 镜像，导入全部内容并复制迁移报告到 `.deploy/migration-reports/`；
+5. 启动 CMS 和 Nginx，等待健康检查。日常更新由 CMS 启动时执行迁移，不再单独创建迁移容器；
 6. 通过同源网关验证公开 API，输出地址、revision 和内容计数。
 
 ### 3.3 方式 B：已有仓库/本机联调
@@ -166,7 +169,7 @@ cp infra/.env.example infra/.env        # 使用示例占位值；仅本地
 
 Web 镜像使用仓库源码和 `package-lock.json` 在 Node 构建阶段生成前端，再复制到最终 Nginx 镜像。干净检出即可构建，宿主机的 `dist/` 在 Git 和 Docker 构建上下文中均被忽略。
 
-幂等性：重复执行不会重复导入。脚本用 `people` 行数判断是否已有内容；有内容则跳过导入。但**它不会自动备份**，升级前请先做 §5.6 的备份。
+幂等性：重复执行不会重复导入。仅在没有业务表的库首次导入，导入中断时保留重试标记。跨版本迁移保留数据库导出，完整备份见 §5.6。
 
 ### 3.5 部署产物与位置
 
@@ -175,7 +178,7 @@ Web 镜像使用仓库源码和 `package-lock.json` 在 Node 构建阶段生成�
 | 代码 | `/opt/docia-site`（`DOCIA_INSTALL_DIR`） |
 | 密钥与运行配置 | `/opt/docia-site/infra/.env`（600） |
 | 迁移报告 | `/opt/docia-site/.deploy/migration-reports/`（gitignore） |
-| 数据库/媒体卷 | Docker 卷 `<project>_postgres-data`、`<project>_media-data` |
+| 数据库/媒体卷 | 默认卷 `<project>_postgres-data`、`<project>_media-data`，升级后的数据库卷见 `DOCIA_PG_VOLUME` |
 | 容器/网络 | Compose project（自动生成的 env 默认 `docia-dynamic`；`.env.example` 本地示例为 `docia-poc`；脚本拒绝 `production`/`docia-production`） |
 | TLS 证书（启用 `--tls` 时） | `/opt/docia-site/infra/tls/`（gitignore，权限 600） |
 
@@ -552,8 +555,8 @@ sudo env DOCIA_ENV_FILE="$PWD/infra/.env.restore" \
 
 ```bash
 docker volume ls | grep -E 'docia-'
-docker volume inspect <project>_postgres-data
-dc exec -T postgres du -sh /var/lib/postgresql/data
+docker volume inspect "${DOCIA_PG_VOLUME:-${COMPOSE_PROJECT_NAME}_postgres-data}"
+dc exec -T postgres du -sh /var/lib/postgresql/18/docker
 dc exec -T cms du -sh /data/media
 df -h /var/lib/docker        # 路径按 Docker 安装方式调整
 docker system df
@@ -638,7 +641,23 @@ git pull --ff-only origin main
 sudo ./tools/deploy-dynamic.sh
 ```
 
-升级包含：重建镜像 → 应用 migration → 重启 → 同源验收。若只是前端静态资源或 CMS 代码变化，仍建议完整走脚本；`--no-build` 只用于镜像已构建且确认匹配当前源码的情况。
+**PostgreSQL 17 → 18.7**　原项目名、密码、媒体卷和外部反代地址应保持不变。
+使用原部署的 env 文件。非默认路径需带上 `--env-file`。先确认磁盘能同时容纳旧卷、新卷、数据库导出和新镜像。
+
+1. 脚本检查实际数据卷的 `PG_VERSION` 并预构建新镜像。旧容器已停止或移除时也可识别原卷。
+   首次跨版本升级不能使用 `--no-build`。仅支持本项目标准单库、单数据库角色、命名卷布局。
+2. 在独立卷初始化 18.7，暂停 Web、CMS 和原数据库。临时数据库没有外部端口。
+   `pg_dump` 输出在 `infra/backups/pg17-<项目>.<随机串>/database.dump`。
+3. 在新卷中用单事务恢复。逐表核对行数、内容摘要及序列状态，再执行 Payload 迁移。
+   切换前失败时保留原卷，尝试重启原来运行的容器。核对结果见同目录的 `source.txt` 和 `target.txt`。
+4. 通过后原子更新 env 文件的 `DOCIA_PG_VOLUME`。18 的卷挂载到 `/var/lib/postgresql`。
+   保留原 17 卷和新旧卷名记录 `volumes.txt`。不重新导入账号和内容，不更换媒体卷。
+5. 切换后若启动或验收失败，保留新卷和更新后的 env，检查日志并重跑脚本。
+   此时新库可能已经有写入，禁止直接改回旧卷。同步保存新版 env 和媒体备份。
+
+若提示部署锁冲突，先确认没有部署进程、临时数据库容器或卷写入，再处理
+`infra/backups/.<项目>.deploy-lock`。保留同目录的 `.<项目>.active-volume` 以识别过期的 env。
+在开发机可运行 `./infra/scripts/test-postgres-upgrade.sh` 演练失败回退、跨版本升级和重复部署。
 
 回滚：
 

@@ -46,9 +46,9 @@ Options:
 From-zero server flow:
   1. install Docker Engine + Compose plugin if absent (Debian/Ubuntu)
   2. start the Docker daemon and create a secret-bearing env file
-  3. start PostgreSQL and apply migrations
+  3. start PostgreSQL and prepare CMS and web images
   4. build the importer image and import all current content on an empty DB
-  5. build/start CMS and the Nginx same-origin frontend
+  5. start CMS and the Nginx same-origin frontend
   6. verify the public API through the frontend gateway and print URLs
 
 Node, CMS, content-loader and frontend libraries are installed inside Docker
@@ -168,6 +168,12 @@ if [[ ! -f "$ENV_FILE" ]]; then
     echo "Env file not found: $ENV_FILE" >&2
     exit 2
   fi
+  # 配置遗失时不能替换已有数据库的密码、站点密钥或项目名称。
+  existing_volumes=$("$DOCKER_BIN" volume ls -q --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:-docia-dynamic}")
+  if [[ -n "$existing_volumes" ]]; then
+    echo "检测到已有项目卷，请先恢复原来的 $ENV_FILE" >&2
+    exit 1
+  fi
   WEB_BIND=${CLI_WEB_BIND:-${WEB_BIND:-0.0.0.0}}
   WEB_PORT=${CLI_WEB_PORT:-${WEB_PORT:-8080}}
   WEB_TLS=${CLI_WEB_TLS:-${WEB_TLS:-0}}
@@ -226,6 +232,7 @@ EOF
   echo "Created secret env file: $ENV_FILE"
 fi
 
+unset DOCIA_PG_VOLUME
 set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
@@ -258,7 +265,8 @@ elif [[ -n "${PUBLIC_SERVER_URL:-}" ]]; then
 else
   PUBLIC_HOST=''
 fi
-if [[ -n "$PUBLIC_HOST" ]]; then
+# 已有站点可能由宿主机终止 TLS，不能根据容器 HTTP 端口改写外部 HTTPS 地址。
+if [[ -n "$PUBLIC_HOST" && ( -z "${PUBLIC_SERVER_URL:-}" || -n "$CLI_PUBLIC_HOST$CLI_WEB_PORT$CLI_WEB_TLS$CLI_WEB_TLS_PORT" ) ]]; then
   if [[ "$WEB_TLS" == "1" ]]; then
     if [[ "$WEB_TLS_PORT" == "443" ]]; then
       PUBLIC_SERVER_URL="https://${PUBLIC_HOST}"
@@ -326,6 +334,12 @@ if [[ "$PROJECT" == "production" || "$PROJECT" == "docia-production" ]]; then
 fi
 COMPOSE=("$DOCKER_BIN" compose --project-name "$PROJECT" --env-file "$ENV_FILE" -f "$INFRA_DIR/compose.poc.yaml")
 
+# 同一项目只允许一个部署进程，避免两个迁移进程同时切换数据卷。
+LOCK_DIR="$INFRA_DIR/backups/.$PROJECT.deploy-lock"
+mkdir -p "$INFRA_DIR/backups"
+mkdir "$LOCK_DIR" || { echo "已有部署正在执行，请检查 $LOCK_DIR" >&2; exit 1; }
+trap 'rmdir "$LOCK_DIR"' EXIT
+
 if [[ "$ACTION" == down ]]; then
   "${COMPOSE[@]}" down
   echo "Stopped project $PROJECT (database and media volumes retained)."
@@ -361,21 +375,44 @@ wait_healthy() {
   exit 1
 }
 
-echo "[1/6] Starting isolated PostgreSQL"
-"${COMPOSE[@]}" up -d postgres
-wait_healthy postgres 90
+# shellcheck source=upgrade-postgres.sh
+source "$SCRIPT_DIR/upgrade-postgres.sh"
+echo "[1/6] Inspecting PostgreSQL storage"
+detect_postgres
 
+# 大镜像在旧站仍可服务时构建，构建失败不会停库。
 echo "[2/6] Preparing Docker images"
+if [[ "$PG_MAJOR" == 17 && "$DO_BUILD" != 1 ]]; then
+  pg_error "跨主版本升级必须构建本次代码，请去掉 --no-build"
+fi
 if [[ "$DO_BUILD" == 1 ]]; then
   echo "Installing Node/CMS/frontend libraries inside Docker images..."
   "${COMPOSE[@]}" build cms web >&2
 fi
 
-echo "[3/6] Applying migrations"
-"${COMPOSE[@]}" run --rm --no-deps cms npm run migrate
+echo "[3/6] Preparing PostgreSQL"
+if [[ "$PG_MAJOR" == 17 ]]; then
+  upgrade_postgres
+  # 只读取脚本原子落盘的卷名，不重复执行 env 文件中的其他设置。
+  DOCIA_PG_VOLUME=$(sed -n 's/^DOCIA_PG_VOLUME=//p' "$ENV_FILE" | tail -1)
+  export DOCIA_PG_VOLUME
+  [[ -n "$DOCIA_PG_VOLUME" ]] || pg_error "无法读取新卷名"
+fi
+"${COMPOSE[@]}" up -d postgres
+wait_healthy postgres 90
+db_query() {
+  "${COMPOSE[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "$1"
+}
 
-PEOPLE_COUNT=$("${COMPOSE[@]}" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc 'select count(*) from people')
-if [[ "$PEOPLE_COUNT" == "0" && "$DO_IMPORT" == 1 ]]; then
+# 没有任何业务表时才初始化；人员表为空也可能是已有站点的合法状态。
+empty_schema=$(db_query "SELECT NOT EXISTS (SELECT FROM pg_tables WHERE schemaname='public')")
+if [[ "$empty_schema" == t && -n "${DOCIA_PG_VOLUME:-}" ]]; then
+  pg_error "迁移后的库为空，拒绝导入或启动 CMS"
+fi
+# 首次导入中断时保留标记。导入器自身会拒绝向已有内容的库追加数据。
+import_pending="$INFRA_DIR/backups/.$PROJECT.import-pending"
+if [[ "$DO_IMPORT" == 1 && -z "${DOCIA_PG_VOLUME:-}" && ( "$empty_schema" == t || -f "$import_pending" ) ]]; then
+  touch "$import_pending"
   : "${DOCIA_SEED_ADMIN_EMAIL:?DOCIA_SEED_ADMIN_EMAIL missing for first import}"
   : "${DOCIA_SEED_ADMIN_PASSWORD:?DOCIA_SEED_ADMIN_PASSWORD missing for first import}"
   if [[ "$DO_BUILD" == 1 ]]; then
@@ -389,22 +426,26 @@ if [[ "$PEOPLE_COUNT" == "0" && "$DO_IMPORT" == 1 ]]; then
       exit 1
     fi
   fi
+  "${COMPOSE[@]}" run --rm --no-deps cms npm run migrate
   REPORT_DIR=${DOCIA_REPORT_DIR:-$REPO_DIR/.deploy/migration-reports}
   mkdir -p "$REPORT_DIR/server-seed" "$REPORT_DIR/docs-poc"
   IMPORT_CONTAINER="docia-import-${PROJECT//[^a-zA-Z0-9_.-]/_}-$(date +%s)"
   "${COMPOSE[@]}" --profile tools run --name "$IMPORT_CONTAINER" --no-deps importer
+  rm -- "$import_pending"
   "$DOCKER_BIN" cp "$IMPORT_CONTAINER:/app/server/seed/migration-report.json" "$REPORT_DIR/server-seed/"
   "$DOCKER_BIN" cp "$IMPORT_CONTAINER:/app/docs/poc/migration-report.md" "$REPORT_DIR/docs-poc/"
   "$DOCKER_BIN" rm -f "$IMPORT_CONTAINER" >/dev/null
   echo "Migration reports: $REPORT_DIR"
 else
-  echo "[4/6] Existing content detected (${PEOPLE_COUNT} people); skipping legacy import"
+  echo "[4/6] Skipping legacy import"
 fi
 
 echo "[5/6] Starting CMS and public frontend"
 "${COMPOSE[@]}" up -d cms web
 wait_healthy cms 120
 wait_healthy web 45
+# CMS 容器可能已经更换 IP，重新解析网关上游。
+"${COMPOSE[@]}" exec -T web nginx -s reload
 
 echo "[6/6] Verifying public site through the same-origin gateway"
 if [[ "$WEB_TLS" == "1" ]]; then
@@ -441,12 +482,16 @@ else
     exit 1
   }
 fi
-CURRENT_PEOPLE=$("${COMPOSE[@]}" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from people where _status='published' and membership_status='current'")
-ALUMNI=$("${COMPOSE[@]}" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from people where _status='published' and membership_status='alumni'")
-PUBLICATIONS=$("${COMPOSE[@]}" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from publications where _status='published'")
-RESEARCH=$("${COMPOSE[@]}" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from research_areas where _status='published'")
-NEWS=$("${COMPOSE[@]}" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from news where _status='published'")
-HONORS=$("${COMPOSE[@]}" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from honors where _status='published'")
+# 单次连接读回六项统计，避免为每个数字单独创建 docker exec 和 psql 进程。
+counts=$(db_query "SELECT
+  count(*) FILTER (WHERE membership_status='current'),
+  count(*) FILTER (WHERE membership_status='alumni'),
+  (SELECT count(*) FROM publications WHERE _status='published'),
+  (SELECT count(*) FROM research_areas WHERE _status='published'),
+  (SELECT count(*) FROM news WHERE _status='published'),
+  (SELECT count(*) FROM honors WHERE _status='published')
+  FROM people WHERE _status='published'")
+IFS='|' read -r CURRENT_PEOPLE ALUMNI PUBLICATIONS RESEARCH NEWS HONORS <<< "$counts"
 printf 'Content     : current=%s alumni=%s publications=%s research=%s news=%s honors=%s\n' \
   "$CURRENT_PEOPLE" "$ALUMNI" "$PUBLICATIONS" "$RESEARCH" "$NEWS" "$HONORS"
 printf 'Public site : %s/\n' "${PUBLIC_SERVER_URL%/}"

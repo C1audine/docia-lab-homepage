@@ -1,9 +1,12 @@
 # syntax=docker/dockerfile:1.7
 # 按锁文件安装前端依赖，在 Node 构建阶段生成 React 访客端。
-FROM node:26.15.0-bookworm-slim AS frontend
+FROM node:26.15.0-bookworm-slim AS node_base
+RUN --mount=type=cache,target=/root/.npm npm install --global npm@12.2.3 --registry=https://registry.npmjs.org --no-audit --no-fund
+
+FROM node_base AS frontend
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --include=dev --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --include=dev --no-audit --no-fund
 COPY tsconfig.json ./
 COPY scripts ./scripts
 COPY src ./src
@@ -11,9 +14,9 @@ COPY assets ./assets
 COPY config ./config
 COPY content ./content
 COPY schemas ./schemas
-RUN npm run build
+RUN --mount=type=cache,target=/root/.npm npm run build
 
-FROM nginx:1.29-alpine
+FROM nginx:1.30.9-alpine
 
 RUN rm -f /etc/nginx/conf.d/default.conf
 # 容器启动时由入口脚本读取 DOCIA_*，生成 TLS、后台访问范围和限流配置。

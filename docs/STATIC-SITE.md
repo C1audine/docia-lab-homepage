@@ -322,7 +322,7 @@ npm ci && npm run build
 
 1. `validate-content`：Node 26.15.0，依次安装依赖、检查 TypeScript、校验内容、测试、构建前端和 Web 镜像、上传 `dist/` 预览产物。
 2. `dynamic-poc-unit-tests`：Node 26.15.0 → CMS 依赖 → CMS 单元测试 → 类型检查；
-3. `dynamic-poc-postgres-integration`：启动 PostgreSQL 17.12 服务，执行 migration、全量导入、账号初始化、CMS 构建与集成测试。
+3. `dynamic-poc-postgres-integration`：启动 PostgreSQL 18.7 服务，执行 migration、全量导入、账号初始化、CMS 构建与集成测试。
 
 ### 8.2 手动发布（`deploy.yml`）
 

@@ -15,7 +15,7 @@
 | Next.js | `16.5.1` |
 | React | `19.3.1` |
 | TypeScript | `7.0.2` |
-| PostgreSQL | `17.12`，data checksums |
+| PostgreSQL | `18.7`，data checksums |
 | CMS 数据库 | 导入/seed/账号脚本强制只允许隔离的 `docia_poc`；CMS 运行时本身由部署 env 的 `DATABASE_URL` 控制 |
 | 公开前端 | React + TypeScript，由 Vite 构建并读取 `/api/v1/public/site` |
 
@@ -23,7 +23,7 @@
 
 ## 2. 本地开发（不使用 Docker）
 
-前置：建议使用 Node.js `26.15.0` LTS，兼容范围见 `package.json` 的 `engines`；可用的 PostgreSQL 17（或先用 Docker 起依赖，见动态站手册）。
+前置：建议使用 Node.js `26.15.0` LTS，npm `12.2.3`；可用的 PostgreSQL 18（或先用 Docker 起依赖，见动态站手册）。
 
 ```bash
 cd server
