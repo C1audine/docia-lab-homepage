@@ -5,7 +5,7 @@
   "type": "module",
   "description": "DOCIA Lab public website, built from structured content.",
   "engines": {
-    "node": ">=20"
+    "node": "^22.18.0 || >=24.0.0"
   },
   "scripts": {
     "validate:content": "node scripts/validate-content.js",
@@ -25,12 +25,22 @@
     "preview:poc": "node infra/scripts/preview-poc.mjs",
     "deploy:dynamic": "bash tools/deploy-dynamic.sh",
     "deploy:server": "bash tools/deploy-server.sh",
-    "deploy:remote": "bash tools/deploy-remote.sh"
+    "deploy:remote": "bash tools/deploy-remote.sh",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@retorquere/bibtex-parser": "14.0.8",
     "ajv": "8.20.0",
-    "marked": "18.3.0",
+    "marked": "18.4.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
   }
 }

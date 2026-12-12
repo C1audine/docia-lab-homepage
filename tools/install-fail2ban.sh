@@ -54,7 +54,8 @@ fi
 mkdir -p -- "$(dirname -- "$LOG_PATH")"
 touch "$LOG_PATH"
 
-install -m 0644 "$FILTER_SRC" /etc/fail2ban/filters.d/docia-login.conf
+# jail 的 filter 名称对应 Debian/Ubuntu fail2ban 在 filter.d 下查找的文件。
+install -m 0644 "$FILTER_SRC" /etc/fail2ban/filter.d/docia-login.conf
 
 cat > /etc/fail2ban/jail.d/docia-login.local <<JAILEOF
 [docia-login]

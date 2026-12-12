@@ -33,7 +33,8 @@
 | 内容媒体文件 | 0（源内容没有照片） |
 | 招生草稿 | 1 |
 
-迁移报告：`server/seed/migration-report.json`、[migration-report.md](migration-report.md)。数量、作者顺序、研究方向主论文和新闻/荣誉稳定 ID 对账为 **0 错误**。公开 revision 65 时报告状态 `passed`。
+迁移报告：`server/seed/migration-report.json`、[migration-report.md](migration-report.md)。
+数量、作者顺序、研究方向主论文和新闻/荣誉稳定 ID 对账为 **0 错误**。公开 revision 65 时报告状态 `passed`。
 
 作者关系只对 `stochastic` 第四作者（零基位置 3，J. Lu）写入人工确认的 `jie-lu` 关联。其他三作者保持外部作者，未持久化旧适配器的姓名启发式。
 
@@ -89,7 +90,8 @@
 | `npm audit`（根项目与 CMS） | 0 vulnerabilities |
 | 容器资源（空闲快照） | CMS 7.02% CPU / 123.5MiB；PG 0.05% CPU / 46.8MiB |
 
-依赖安全修复：`ajv` 升级到 8.20.0，`sharp` 升级到 0.35.6，`dompurify` 覆盖到 3.5.1，`esbuild` 覆盖到 0.28.2；移除不再需要的 `tsx`，脚本改用 Node 24+ 原生 TypeScript。升级后 unit、typecheck、Docker build 和 10 组集成测试全部重跑通过。
+依赖安全修复：`ajv` 升级到 8.20.0，`sharp` 升级到 0.35.6，`dompurify` 覆盖到 3.5.1，`esbuild` 覆盖到 0.28.2；
+移除不再需要的 `tsx`，脚本改用 Node 24+ 原生 TypeScript。升级后 unit、typecheck、Docker build 和 10 组集成测试全部重跑通过。
 
 集成测试使用的真实数据库操作包括强制发布中途失败：投影 BibTeX 对含换行作者名抛错后，整个事务回滚，公开 revision 不变，最新版本仍为 `draft/inReview`。
 
@@ -99,7 +101,8 @@
 - 恢复目标：独立 project `docia-restore`、全新 PostgreSQL/媒体卷、不同端口；
 - 恢复脚本校验所有 SHA-256；
 - 恢复前拒绝非空 schema/媒体卷；
-- 最终备份源公开 revision 96，目录 `infra/backups/20261204T151219Z-docia-poc`（manifest 明确记录 `app_tree=dirty-uncommitted` 与 CMS 镜像 ID）；
+- 最终备份源公开 revision 96，目录 `infra/backups/20261204T151219Z-docia-poc`
+  （manifest 明确记录 `app_tree=dirty-uncommitted` 与 CMS 镜像 ID）；
 - 恢复后公开 revision 96，6 在职/6 校友/34 论文/3 方向/8 新闻/2 荣誉完全一致；
 - 恢复媒体卷包含集成测试上传的私有 PNG（68 bytes 各）；
 - 恢复项目 CMS 健康，管理后台和公开 API 可用；

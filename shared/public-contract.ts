@@ -5,6 +5,26 @@ export type BilingualText = {
   zh?: string
 }
 
+/**
+ * 公开 API 的论文结构。id 使用 citation key，成员和研究方向使用与公开条目一致的
+ * slug。前端根据这些值生成筛选项，并在快照刷新后继续使用相同的筛选条件。
+ */
+export type PublicPublication = {
+  id: string
+  year: number
+  title: string
+  authors: string
+  authorList: Array<{ name: string; member?: string }>
+  venue: string
+  doi: string
+  url: string
+  selected: boolean
+  kind: string
+  research: string[]
+  members: string[]
+  links: Array<{ label: string; url: string }>
+}
+
 export type LegacySite = {
   brand: string
   name: BilingualText
@@ -16,7 +36,7 @@ export type LegacySite = {
   media: Record<string, unknown>
   hero: Record<string, unknown>
   research: unknown[]
-  publications: unknown[]
+  publications: PublicPublication[]
   people: unknown[]
   alumni: unknown[]
   gallery: unknown[]

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createContentSync} from '../src/data/content-sync.js';
-import {replacePublicSite} from '../src/data/content-store.js';
+import {createContentSync} from '../src/data/content-sync.ts';
+import {replacePublicSite} from '../src/data/content-store.ts';
 
 function siteFixture(brand) {
   return {
@@ -66,7 +66,7 @@ test('revision 变化时下载完整快照并以同一 revision 更新 store', a
   assert.equal(result.status, 'updated');
   assert.equal(result.previousRevision, '1');
   assert.deepEqual(updates, ['2']);
-  const store = await import('../src/data/content-store.js');
+  const store = await import('../src/data/content-store.ts');
   assert.equal(store.site.brand, 'New');
   assert.equal(store.contentRevision, '2');
   sync.stop();
@@ -88,7 +88,7 @@ test('刷新失败保留最后一个成功快照并暴露失败阶段', async ()
   assert.equal(result.status, 'error');
   assert.equal(result.phase, 'site');
   assert.ok(failure);
-  const store = await import('../src/data/content-store.js');
+  const store = await import('../src/data/content-store.ts');
   assert.equal(store.site.brand, 'Last good');
   assert.equal(store.contentRevision, '2');
   sync.stop();

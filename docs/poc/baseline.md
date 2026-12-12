@@ -76,6 +76,8 @@ npm run build
 - 将 `runtime-config.js` 指向不可用的 `/api/v1/public` 后，页面显示中英文加载错误和重试按钮，且没有显示静态论文作为回退；
 - 恢复空 API 配置后，原静态首页恢复。
 
-另用只读的本地 HTTP 夹具提供真实 `toLegacySite()` 聚合数据（不是 CMS/数据库）：浏览器从 `/api/v1/public/site` 成功安装 revision `poc-fixture-1`，读取到 6 位在组成员、34 篇论文和 8 条新闻；同一快照上的 `Stochastic` 搜索和 8 节点网络实验均通过。夹具服务已在验证后停止。
+另用只读的本地 HTTP 夹具提供真实 `toLegacySite()` 聚合数据（不是 CMS/数据库）：浏览器从 `/api/v1/public/site` 成功安装 revision `poc-fixture-1`，
+读取到 6 位在组成员、34 篇论文和 8 条新闻；同一快照上的 `Stochastic` 搜索和 8 节点网络实验均通过。
+夹具服务已在验证后停止。
 
 上述只证明兼容启动、DTO 消费和失败语义，不证明数据库、权限或真实发布闭环。G0 状态见 [g0.md](g0.md)。

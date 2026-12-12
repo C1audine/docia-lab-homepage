@@ -43,6 +43,10 @@ body {
   flex-direction:column;
 }
 
+#site-root {
+  display:contents;
+}
+
 main {
   flex:1 0 auto;
   min-height:62vh;

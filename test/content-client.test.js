@@ -5,8 +5,8 @@ import {
   bootstrapContent,
   normalizePublicApiBase,
   parsePublicSiteEnvelope
-} from '../src/data/content-client.js';
-import {contentRevision, site} from '../src/data/content-store.js';
+} from '../src/data/content-client.ts';
+import {contentRevision, site} from '../src/data/content-store.ts';
 
 function siteFixture() {
   return {

@@ -374,7 +374,11 @@ fi
 
 run_build() {
   command -v npm >/dev/null 2>&1 || die "需要 npm 构建 dist/，但没有找到 npm。
-修复：安装 Node.js 20+（https://nodejs.org/），或手动构建后加 --no-build。"
+修复：安装 Node.js 26.15.0 LTS（https://nodejs.org/），或手动构建后加 --no-build。"
+  if [[ ! -f "$ROOT/node_modules/vite/package.json" || ! -f "$ROOT/node_modules/@vitejs/plugin-react/package.json" ]]; then
+    log "按 package-lock.json 安装构建依赖"
+    ( cd "$ROOT" && npm ci --include=dev ) || die "npm ci 失败，已中止部署（未改动远端）。"
+  fi
   log "构建站点（npm run build）"
   ( cd "$ROOT" && npm run build ) || die "npm run build 失败，已中止部署（未改动远端）。
 修复：先在本机单独运行 npm run build 查看报错。"

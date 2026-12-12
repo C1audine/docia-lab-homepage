@@ -1,0 +1,8 @@
+{
+  // 双语正文会被导入网站，保留课题组提供的段落与换行。
+  "MD013": {
+    "line_length": 260,
+    "code_blocks": false,
+    "tables": false
+  }
+}

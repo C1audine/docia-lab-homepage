@@ -9,7 +9,7 @@ import {
   filterPublications,
   hasActiveFilters,
   memberValue
-} from '../src/publication-filters.js';
+} from '../src/features/publications/filters.ts';
 
 const people = [
   { id: 'jie-lu', name: { en: 'Jie Lu', zh: '陆疌' } },

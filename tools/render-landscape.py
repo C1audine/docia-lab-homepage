@@ -5,7 +5,8 @@ import numpy as np
 import contourpy
 from PIL import Image, ImageDraw
 
-OUTPUT = Path(__file__).resolve().parents[1] / "src" / "assets"
+SOURCE = Path(__file__).resolve().parents[1] / "src"
+OUTPUT = SOURCE / "assets"
 SCALE = 3
 WIDTH, HEIGHT = 600, 420
 bounds = (-1.55, 1.55, -1.4, 1.4)
@@ -88,5 +89,5 @@ for k in range(220):
     if np.linalg.norm(v)<1e-7: break
     v -= .047*gradient(*v)
 assert np.linalg.norm(v)<1e-6 and all(a[2]+1e-8 >= b[2] for a,b in zip(trajectory,trajectory[1:]))
-(OUTPUT/'descent.js').write_text('export const descent = '+json.dumps(trajectory,separators=(',',':'))+';\n')
+(SOURCE/'features'/'experiments'/'descent.ts').write_text('export const descent: [number, number, number][] = '+json.dumps(trajectory,separators=(',',':'))+';\n')
 print('Surface and descending path:',len(trajectory),'iterations;',trajectory[0],trajectory[-1])

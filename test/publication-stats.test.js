@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPublicationStats, renderPublicationStats } from '../src/publication-stats.js';
-import { S } from '../src/i18n.js';
+import { buildPublicationStats, renderPublicationStats } from '../src/features/publications/statistics.ts';
+import { S } from '../src/i18n.ts';
 
 // Eight papers over four years: two journal/conference halves overall, with an
 // uneven spread so peak and per-year counts are meaningful.

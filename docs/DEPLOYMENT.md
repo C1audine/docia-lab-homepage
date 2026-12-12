@@ -2,8 +2,8 @@
 
 > 本文件保留用于兼容旧链接。
 
-- **静态生产站（docia.org）**的构建、三种部署方式、发布记录、回滚、CI 与故障排查，已统一到 **[STATIC-SITE.md](STATIC-SITE.md)**。
-- **动态站（Payload CMS + PostgreSQL）**的部署、数据库、备份恢复与生产闸门，见 **[DYNAMIC-SITE.md](DYNAMIC-SITE.md)**。
+- 当前部署使用 Payload CMS 和 PostgreSQL，发布、数据库、备份与恢复见 [动态站运维手册](DYNAMIC-SITE.md)。
+- 旧静态发布与回滚流程保留在 [历史静态站维护手册](STATIC-SITE.md)。
 
 请不要再在本文件追加部署步骤；推送 GitHub 不会自动更新 `docia.org`，发布必须显式执行。
 

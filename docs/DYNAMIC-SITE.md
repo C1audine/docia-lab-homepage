@@ -1,16 +1,16 @@
-# 动态站运维手册（Payload CMS + PostgreSQL，staging）
+# 动态站运维手册（Payload CMS + PostgreSQL）
 
 > 适用范围：本仓库的动态站点——Nginx 同源前端 + Payload 3 CMS + PostgreSQL 17 + 首次导入镜像 + 持久卷。
 >
-> **当前状态：本地/staging 验收通过，`docia.org` 生产仍是静态站，动态站尚未切换生产，也未获生产授权。** 生产切换前，静态站维护以 **[STATIC-SITE.md](STATIC-SITE.md)** 为准；本手册中的服务器步骤只应用于隔离 staging/演练环境。
+> 动态站是当前发布方式。下文端口和域名为示例，正式环境的配置与发布版本以负责人的记录为准。更新验收见第 8 节。
 >
-> 最后更新：2026-12-05。适用源码：`main` 分支；动态站组件版本见第 2 节。
+> 最后更新：2026-12-12。动态站组件版本见第 2 节。
 
 ## 0. 一页速查
 
 | 我想…… | 命令 / 章节 |
 | --- | --- |
-| 从零部署 staging | `sudo tools/bootstrap-dynamic-server.sh --public-host <host> --port 8080`（§3） |
+| 从零部署 | `sudo tools/bootstrap-dynamic-server.sh --public-host <host> --port 8080`（§3） |
 | 启动/停止/查看状态 | `deploy-dynamic.sh`、`docker compose ps`（§6） |
 | 登录后台 | `http://<host>:8080/admin`（§6.3） |
 | 编辑/发布内容 | [CMS-EDITOR-GUIDE.md](CMS-EDITOR-GUIDE.md)；运维操作见本手册 §6.3 |
@@ -21,7 +21,7 @@
 | 验收/健康检查 | `curl .../api/v1/public/revision`（§7） |
 | 故障排查 | §9 |
 
-约定：本文命令默认在仓库根目录执行；`dc` 代表该 staging 项目的 Compose 命令：
+本文命令在仓库根目录执行。`dc` 代表当前部署所用的 Compose 项目。
 
 ```bash
 cd /opt/docia-site
@@ -30,13 +30,12 @@ dc() { docker compose --env-file infra/.env -f infra/compose.poc.yaml "$@"; }
 
 > 如果使用的是自定义 env 文件（例如恢复演练的 `infra/.env.restore`），所有命令里的 `infra/.env` 和 `dc` 都要换成对应文件与 project，见 §5.7。
 
-## 1. 现状、边界与安全红线
+## 1. 内容来源与运行边界
 
-- **未切换生产**：`docia.org` 仍由静态站服务。不要修改生产 DNS/Nginx，也不要把生产端口指向本 staging。
-- 动态站目前验证形态：单机 Docker Compose、单 PostgreSQL、单 CMS、单 Nginx；没有多实例、高可用、MFA、SSO、限流、WAF 或正式监控。
-- **禁止双写**：切换前 `content/` 是唯一内容权威，CMS 只作为隔离演练；切换后 PostgreSQL 快照才是唯一运行时权威，`content/` 退为只读归档。
+- **演练隔离**：演练使用独立域名或端口，正式 DNS 和网关由对应发布流程管理。
+- 仓库的 Docker Compose 定义一个 PostgreSQL、一个 CMS 和一个 Nginx 服务。多实例与高可用需要独立部署设计。
+- 正式内容在 CMS 中维护，访客读取 PostgreSQL 生成的公开快照。仓库的 `content/` 用于本地预览和空库首次导入。
 - 真实 `.env`、数据库卷、媒体文件、备份和 SSH 私钥都不进入 Git、`dist/` 或公开 Webroot。
-- 生产切换未获授权。§8 的闸门完成并由负责人签字前，不得对外提供动态站。
 
 ## 2. 架构与组件
 
@@ -44,8 +43,8 @@ dc() { docker compose --env-file infra/.env -f infra/compose.poc.yaml "$@"; }
 
 | 组件 | 镜像/版本 | 作用 | 主机绑定 |
 | --- | --- | --- | --- |
-| `web` | Nginx 1.29 Alpine（`infra/Dockerfile.web`） | 提供 `dist/`；把 `/api/v1/public/`、`/api/`、`/admin`、`/_next/` 代理到 CMS，实现同源 | `WEB_BIND:WEB_PORT`（Compose 缺省 `127.0.0.1:8080`；从零脚本生成的 env 默认 `0.0.0.0:8080`） |
-| `cms` | Payload `3.94.2` / Next `16.4.5` / React `19.2.0`，Node `24.22.3` | 中文后台、审核工作流、公开 API、媒体、BibTeX | `CMS_PORT`（默认 `127.0.0.1:3300`） |
+| `web` | Nginx 1.29 Alpine（`infra/Dockerfile.web`） | 提供 React `19.3.1`、TypeScript `7.0.2` 和 Vite `8.4.2` 的访客端；把 `/api/v1/public/`、`/api/`、`/admin`、`/_next/` 代理到 CMS，实现同源 | `WEB_BIND:WEB_PORT`（Compose 缺省 `127.0.0.1:8080`；从零脚本生成的 env 默认 `0.0.0.0:8080`） |
+| `cms` | Payload `3.96.0`、Next.js `16.5.1`、React `19.3.1`，Node `26.15.0` | 中文后台、审核工作流、公开 API、媒体、BibTeX | `CMS_PORT`（默认 `127.0.0.1:3300`） |
 | `postgres` | PostgreSQL `17.12` Alpine（digest 锁定） | 内容、版本、审计、公开快照、账号、Payload 元数据 | `POSTGRES_PORT`（默认 `127.0.0.1:55432`） |
 | `importer` | 同 CMS 仓库的 one-shot 镜像（`tools` profile） | 空库时全量导入 `content/` 并生成对账报告 | 无端口，运行后退出 |
 | 卷 | `<project>_postgres-data`、`<project>_media-data` | 数据库与媒体持久化 | — |
@@ -91,15 +90,16 @@ revision：                     http://<host>:8080/api/v1/public/revision
 PostgreSQL（仅回环）：         127.0.0.1:55432
 ```
 
-`PUBLIC_SERVER_URL` 必须填写用户浏览器实际访问的 origin（协议 + 主机 + 端口），否则后台 CSRF/回调和同源判断会出错。`--tls` 启用后它自动变为 `https://<host>:<tls-port>`，会话 cookie 随之带 `Secure` 标志。公网开放步骤见 §3.6，网关内置防御见 §3.7。
+`PUBLIC_SERVER_URL` 必须填写用户浏览器实际访问的 origin（协议 + 主机 + 端口），否则后台 CSRF/回调和同源判断会出错。
+`--tls` 启用后它自动变为 `https://<host>:<tls-port>`，会话 cookie 随之带 `Secure` 标志。公网开放步骤见 §3.6，网关内置防御见 §3.7。
 
-## 3. 从零部署（staging）
+## 3. 从零部署动态站
 
 ### 3.1 目标环境
 
 - 全新 Debian 12 / Ubuntu 22.04 / 24.04；root 或 sudo；可访问 GitHub 与 Docker 官方源。
 - 宿主机**不需要**预装 Docker、Node、npm、PostgreSQL、Nginx；脚本会安装 Docker Engine + Compose plugin，Node/CMS/解析依赖都在镜像内。
-- 默认交付 **HTTP staging**；TLS 由评审过的反向代理另行提供，不是本脚本职责。
+- 默认监听 HTTP，启用 `--tls` 时由网关使用配置的证书提供 HTTPS 和 HTTP 重定向。
 - 从零脚本生成的 env 默认 `WEB_BIND=0.0.0.0`，前端会监听所有网卡；只允许本机访问时显式传 `--bind 127.0.0.1`。CMS 与 PostgreSQL 始终只绑定回环地址。
 
 ### 3.2 方式 A：服务器从零（推荐）
@@ -122,7 +122,7 @@ sudo bash /tmp/docia-bootstrap.sh --public-host <服务器IP或域名> --port 80
 2. 没有 env 文件时自动生成 `infra/.env`（随机密钥、权限 600）；
 3. 启动 PostgreSQL 并执行 migration；
 4. 空库时构建/复用 importer 镜像，导入全部内容并复制迁移报告到 `.deploy/migration-reports/`；
-5. 构建并启动 CMS + Nginx 前端，等待 healthcheck；
+5. 从源码构建并启动 CMS + Nginx 前端，等待 healthcheck；
 6. 通过同源网关验证公开 API，输出地址、revision 和内容计数。
 
 ### 3.3 方式 B：已有仓库/本机联调
@@ -157,11 +157,14 @@ cp infra/.env.example infra/.env        # 使用示例占位值；仅本地
 | `--admin-allow LIST` | 不限制 | 逗号分隔 IP/CIDR 白名单，只允许这些地址访问 `/admin`、`/_next` 与 `/api`（公开 API 除外），其余 403 |
 | `--no-build` | 关闭 | 复用已有 `cms`/`web`/`importer` 镜像，不触发构建 |
 | `--skip-import` | 关闭 | 空库也不导入内容 |
-| `--build-frontend` | 关闭 | 部署前在宿主机 `npm run build` 重建 `dist/`（需宿主机 npm） |
+| `--build-frontend` | 关闭 | 同时在宿主机生成供本地预览的 `dist/`（建议使用与 CI 一致的 Node.js 26.15.0 和 npm） |
 | `--down` | — | 停止/移除本项目容器，**保留**数据库与媒体卷 |
 | `--help` | — | 帮助 |
 
-`--no-build` 的语义：复用已有镜像。使用前必须确认 `cms`、`web`、`importer` 三张镜像都已存在（脚本会显式校验 importer；cms/web 缺失时 Compose 仍可能尝试构建）。首次部署或代码/Dockerfile 变化后，不要使用 `--no-build`。
+`--no-build` 的语义：复用已有镜像。使用前必须确认 `cms`、`web`、`importer` 三张镜像都已存在
+（脚本会显式校验 importer；cms/web 缺失时 Compose 仍可能尝试构建）。首次部署或代码/Dockerfile 变化后，不要使用 `--no-build`。
+
+Web 镜像使用仓库源码和 `package-lock.json` 在 Node 构建阶段生成前端，再复制到最终 Nginx 镜像。干净检出即可构建，宿主机的 `dist/` 在 Git 和 Docker 构建上下文中均被忽略。
 
 幂等性：重复执行不会重复导入。脚本用 `people` 行数判断是否已有内容；有内容则跳过导入。但**它不会自动备份**，升级前请先做 §5.6 的备份。
 
@@ -178,7 +181,8 @@ cp infra/.env.example infra/.env        # 使用示例占位值；仅本地
 
 ### 3.6 把现有回环部署切换为公网可访问（含加固）
 
-适用场景：部署已经存在，`infra/.env` 里 `WEB_BIND=127.0.0.1`、`PUBLIC_SERVER_URL=http://127.0.0.1:8080`，后台只能从服务器本机访问；现在需要从公网访问后台并加固。CMS 与 PostgreSQL 始终保持只绑定回环，公开流量只经过 `web` 同源网关。
+适用场景：部署已经存在，`infra/.env` 里 `WEB_BIND=127.0.0.1`、`PUBLIC_SERVER_URL=http://127.0.0.1:8080`，
+后台只能从服务器本机访问；现在需要从公网访问后台并加固。CMS 与 PostgreSQL 始终保持只绑定回环，公开流量只经过 `web` 同源网关。
 
 **第 1 步：获取 TLS 证书（强烈建议；无加密的公网 HTTP 后台会明文传输账号密码与会话 cookie）。**
 
@@ -194,7 +198,8 @@ sudo ./tools/obtain-le-cert.sh --domain <域名> --email <你的邮箱>
 sudo ./tools/deploy-dynamic.sh --public-host <域名> --bind 0.0.0.0 --tls --tls-port 443 --port 80
 ```
 
-续期全自动：certbot.timer 每天两次检查、到期前 30 天续期；验证请求经网关的 `/.well-known/acme-challenge/` 应答，证书更新后 web 容器原地 reload，**无停机**。手动检查：`certbot renew --dry-run`。
+续期全自动：certbot.timer 每天两次检查、到期前 30 天续期；验证请求经网关的 `/.well-known/acme-challenge/` 应答，
+证书更新后 web 容器原地 reload，**无停机**。手动检查：`certbot renew --dry-run`。
 
 路径 B —— 只有 IP、还没有域名：自签证书（浏览器会显示一次告警，需每个客户端手动接受一次；加密仍然防嗅探/防篡改）。
 
@@ -213,7 +218,9 @@ sudo ./tools/deploy-dynamic.sh --public-host <服务器公网IP> --bind 0.0.0.0 
 
 后台登录就是普通的账号密码（管理员账号密码在 `infra/.env` 里自动生成、随机强密码）；如需叠加 IP 白名单可用 `--admin-allow <CIDR 列表>`（可选，不传即对全网开放、靠账号密码把关）。
 
-脚本会：把 `WEB_BIND`、`WEB_PORT`、`WEB_TLS`、`WEB_TLS_PORT`、`DOCIA_ADMIN_ALLOW`、`PUBLIC_SERVER_URL` **写回 `infra/.env` 持久化**（之后的 `docker compose up -d` 与再执行脚本都保持同样的公网形态）；校验证书存在与有效期；重建 `cms`/`web` 容器；从宿主机通过真实公网 origin 验证 API 与 301 重定向。
+脚本会：把 `WEB_BIND`、`WEB_PORT`、`WEB_TLS`、`WEB_TLS_PORT`、`DOCIA_ADMIN_ALLOW`、`PUBLIC_SERVER_URL`
+**写回 `infra/.env` 持久化**（之后的 `docker compose up -d` 与再执行脚本都保持同样的公网形态）；
+校验证书存在与有效期；重建 `cms`/`web` 容器；从宿主机通过真实公网 origin 验证 API 与 301 重定向。
 
 **第 3 步：防火墙/安全组放行 + fail2ban（可选）。**
 
@@ -258,7 +265,8 @@ sudo ./tools/deploy-dynamic.sh --public-host 127.0.0.1 --bind 127.0.0.1 --no-tls
 | 响应头/方法 | — | `X-Frame-Options`、`nosniff`、`Referrer-Policy`、`Permissions-Policy`；隐藏版本号；非常规方法 405 |
 | 超时 | — | header/body 10s、send 15s（slowloris 防护） |
 
-调整示例（办公室多人共享出口 IP 时放宽管理面限流）：在 `infra/.env` 设置 `DOCIA_LIMIT_ADMIN_RPS=30`、`DOCIA_LIMIT_ADMIN_BURST=90` 后重跑 `deploy-dynamic.sh` 或 `docker compose up -d --force-recreate web`。
+调整示例（办公室多人共享出口 IP 时放宽管理面限流）：在 `infra/.env` 设置 `DOCIA_LIMIT_ADMIN_RPS=30`、
+`DOCIA_LIMIT_ADMIN_BURST=90` 后重跑 `deploy-dynamic.sh` 或 `docker compose up -d --force-recreate web`。
 
 ## 4. 配置与密钥
 
@@ -293,10 +301,12 @@ sudo ./tools/deploy-dynamic.sh --public-host 127.0.0.1 --bind 127.0.0.1 --no-tls
 ### 4.2 密钥管理规则
 
 - `.env` 权限保持 600；不要 `cat` 到终端日志、工单或聊天记录。查看账号只打印键名：
+
   ```bash
   sudo grep '^DOCIA_.*EMAIL=' infra/.env
   sudo grep '^DOCIA_SEED_ADMIN_PASSWORD=' infra/.env   # 仅管理员本机查看
   ```
+
 - `.env` 不提交、不进 `dist/`、不进备份包；如需恢复主机，应通过独立密码管理器/密钥管理系统取得。
 - 备份文件本身包含数据库全量与媒体，属于敏感数据，必须加密并异机保存。
 - 怀疑泄漏时的轮换见 §5.8。
@@ -309,7 +319,7 @@ sudo ./tools/deploy-dynamic.sh --public-host 127.0.0.1 --bind 127.0.0.1 --no-tls
 
 ### 5.1 权威来源与 schema 归属
 
-- 切换生产后，PostgreSQL 的 `public_snapshot` 是唯一运行时内容权威；`content/` 只读归档，**禁止 CMS 与静态构建双写**。
+- 动态站的访客内容来自 PostgreSQL 的 `public_snapshot`。现有数据库的内容由 CMS 维护，仓库的 `content/` 用于本地预览和空库导入。
 - schema 只由 `server/src/collections/`、`server/src/globals/` 的 Payload 配置与 `server/src/migrations/` 管理；`push: false` 禁止开发时自动推表。
 - 任何手工 `ALTER TABLE`、手改 `public_snapshot`、手删迁移记录都可能破坏审核事务与公开快照。诊断性只读 SQL 可以，写操作必须走 CMS 或正式的 migration/恢复流程。
 
@@ -380,7 +390,7 @@ dc run --rm --no-deps cms npm run migrate:status
 dc run --rm --no-deps cms npm run migrate
 ```
 
-宿主机 Node 24+ 环境（仅开发/隔离库）：
+宿主机 Node.js 26.15.0 环境（仅开发或隔离库）：
 
 ```bash
 cd /opt/docia-site
@@ -398,6 +408,10 @@ PAYLOAD_SECRET="$PAYLOAD_SECRET" \
 4. 先在 staging 备份 → 应用 → 跑测试/验收；
 5. 做一次备份/恢复演练；
 6. 再进入发布流程。
+
+`20261212_020000_refresh_public_snapshot.ts` 是已有数据库的数据迁移。它从当前已发布记录重建公开快照，
+将论文成员和研究方向映射成访客端使用的公开 ID。新 revision 会触发现有客户端刷新，编辑记录、
+草稿、权限和历史发布事件由原表保存。空库在首次导入时生成快照。
 
 注意：
 
@@ -434,7 +448,7 @@ PAYLOAD_SECRET="$PAYLOAD_SECRET" \
 
 ### 5.6 备份（数据库 + 媒体）
 
-脚本：`infra/scripts/backup-poc.sh`。要求 staging 容器正在运行、Docker 可用、`infra/.env` 存在。
+使用 `infra/scripts/backup-poc.sh`。需要 Docker 可用、目标 Compose 容器正在运行，以及指向该项目的 `infra/.env`。
 
 ```bash
 cd /opt/docia-site
@@ -463,7 +477,7 @@ ls -l <backup-dir>
 
 - 备份脚本顺序执行 `pg_dump` 与媒体 tar 抓取，不是数据库一致性快照；写入期间两者可能有少量时间偏移。对一致性要求高的备份应先短暂停止写入。
 - 备份不能只留本机；必须复制到**加密的异机/对象存储**，并执行保留策略（脚本不自动轮转）。
-- staging 建议至少每日一次；生产（未授权）需要明确 RPO/RTO、加密密钥管理和恢复演练频率。
+- 按环境的 RPO/RTO 确定备份与恢复演练频率，两者都应有可核对的记录。加密密钥与备份副本分别管理。
 - 备份包含全量内容与媒体，按敏感数据管理；不要把备份放进 Webroot、Git 或公开 bucket。
 
 Cron 示例（根据是否使用 docker 组/root 调整）：
@@ -528,7 +542,9 @@ sudo env DOCIA_ENV_FILE="$PWD/infra/.env.restore" \
 - 账号可登录、审核/发布工作流可用、BibTeX 可导出；
 - 恢复后不要对恢复库写业务数据；演练结束用同一 env 文件执行 `docker compose ... down`（保留或删除演练卷，按清理策略）。
 
-2026-12-04 演练结果：独立 project `docia-restore`、全新卷、独立端口，SHA-256 校验通过；恢复后公开 `revision=96`，6 在职/6 校友/34 论文/3 方向/8 新闻/2 荣誉完全一致，媒体卷包含测试 PNG，CMS 健康检查通过。该数字只代表本机演练，不是生产 RTO/SLA。
+2026-12-04 演练结果：独立 project `docia-restore`、全新卷、独立端口，SHA-256 校验通过；
+恢复后公开 `revision=96`，6 在职/6 校友/34 论文/3 方向/8 新闻/2 荣誉完全一致，
+媒体卷包含测试 PNG，CMS 健康检查通过。该数字只代表本机演练，不是生产 RTO/SLA。
 
 ### 5.8 卷、容量与密钥轮换
 
@@ -545,7 +561,7 @@ docker system df
 
 红线：
 
-- `docker compose down` **保留**卷；`docker compose down -v` **删除**数据库和媒体卷。对任何有数据的 staging，先备份再谈删除。
+- `docker compose down` **保留**卷，`docker compose down -v` **删除**数据库和媒体卷。对任何有数据的项目，先备份再谈删除。
 - 一次性验收/恢复演练的卷可以删除，但删除前确认 project 名不是当前数据项目。
 - 迁移到新主机/新磁盘用“备份 + 恢复”，不要直接拷贝运行中的数据库文件。
 
@@ -702,41 +718,38 @@ set -a; . infra/.env; set +a
 CMS_URL=http://127.0.0.1:3300 npm --prefix server run test:integration
 ```
 
-集成测试覆盖匿名访问拒绝、草稿隔离、直接发布/提权/恢复、版本发布、事务回滚、未来新闻、ETag、BibTeX、审计、真实 PNG 上传/公开媒体/撤回。CI 在 `.github/workflows/validate-content.yml` 中还会用独立 PostgreSQL 服务跑一套 migration + 导入 + 集成测试。
+集成测试覆盖匿名访问拒绝、草稿隔离、直接发布/提权/恢复、版本发布、事务回滚、未来新闻、ETag、BibTeX、审计、真实 PNG 上传/公开媒体/撤回。
+CI 在 `.github/workflows/validate-content.yml` 中还会用独立 PostgreSQL 服务跑一套 migration + 导入 + 集成测试。
 
 ### 7.3 已完成的验收证据
 
 - Phase 1–3 本地/staging 验收：70 前端测试、19 CMS 单元、10 集成、中文后台、审核工作流、动态前端、媒体、备份恢复（revision 96）——见 [poc/phase-1-3-report.md](poc/phase-1-3-report.md)、[poc/g0.md](poc/g0.md)、[poc/baseline.md](poc/baseline.md)。
-- 2026-12-05 从零一键部署验收：无 `.env` 干净目录自动生成随机密钥、执行两版 migration、空库导入（revision 65，12/6/6/34/3/8/2）、同源 API/后台验收通过；复用既有镜像，零重建。该次验收的本地证据目录为 `.deploy/clean-acceptance-20261205T000504/`（gitignore，未提交）。
-- 以上均为本机/staging 证据，不代表生产环境已具备上线条件。
+- 2026-12-05 从零一键部署验收：无 `.env` 干净目录自动生成随机密钥、执行两版 migration、空库导入（revision 65，12/6/6/34/3/8/2）、
+  同源 API/后台验收通过；复用既有镜像，零重建。
+  该次验收的本地证据目录为 `.deploy/clean-acceptance-20261205T000504/`（gitignore，未提交）。
+- 以上记录来自本机和演练环境。正式环境的发布版本与实际验收结果以运维记录为准。
 
-## 8. 安全与生产切换闸门
+## 8. 安全与正式环境验收
 
 ### 8.1 当前安全边界
 
 - PostgreSQL 与 CMS 只绑定 `127.0.0.1`；公开流量只能经过 `web` 的同源代理。公网开放后这条边界不变（§3.6）。
 - 从零脚本默认把 `web` 绑定到 `0.0.0.0:8080`；这会把 HTTP 端口暴露到所有网卡，必须由防火墙/安全组限制，并在生产评审中改为受控绑定或 TLS 反向代理。
-- 公网形态的网关防御（2026-12 起，详见 §3.7）：登录/管理/公开三级限流与连接数上限；fail2ban 自动封禁反复登录失败的 IP（`tools/install-fail2ban.sh`）；`--tls` 提供 https + 301 重定向，会话 cookie 随 `PUBLIC_SERVER_URL` 协议自动 `Secure`；Payload 侧账号 5 次失败锁定 10 分钟。有域名时用 `tools/obtain-le-cert.sh` 换 Let's Encrypt 正式证书（自动续期）。这些是 staging 级别的防御，不替代生产评审。
+- 公网形态的网关防御（2026-12 起，详见 §3.7）：登录/管理/公开三级限流与连接数上限；
+  fail2ban 自动封禁反复登录失败的 IP（`tools/install-fail2ban.sh`）；
+  `--tls` 提供 https + 301 重定向，会话 cookie 随 `PUBLIC_SERVER_URL` 协议自动 `Secure`；
+  Payload 侧账号 5 次失败锁定 10 分钟。
+  有域名时用 `tools/obtain-le-cert.sh` 换 Let's Encrypt 正式证书（自动续期）。
 - 后台与公开站点同源，依赖 `PUBLIC_SERVER_URL`、cookie/CSRF 和 Nginx 头设置；生产必须单独评审。
 - 仍然没有 MFA/SSO、WAF、入侵检测与集中日志告警；单个数据库角色、无行级隔离；`content_events` 追加式但数据库管理员仍可直接改数据。公网暴露的自签 TLS 只防嗅探/篡改，不防浏览器告警误放行（钓鱼类风险），有域名后应尽快换正式证书。
 - 媒体卷不是对象存储；没有 CDN、防盗链、病毒扫描或图片处理流水线。
 - 公网部署必须保持：`infra/.env` 600 权限不入 Git；证书目录不入 Git；管理账号密码使用脚本生成的随机值并定期轮换（§5.8）；升级前先备份。
 
-### 8.2 生产切换前必须完成（G0 闸门）
+### 8.2 正式环境更新
 
-| 条件 | 当前状态 |
-| --- | --- |
-| 正式域名、Nginx、TLS、同源 cookie/CSRF 评审 | 未完成 |
-| 正式服务器资源、监控、日志与告警 | 未完成 |
-| 加密异机备份、保留策略、密钥管理、定期恢复演练 | 未完成 |
-| MFA/学校 SSO、登录限流、正式安全评审 | 未完成 |
-| 1000 论文/200 人/1000 新闻、20 并发 p95 ≤ 500ms 压测 | 未完成 |
-| 规模化迁移性能与索引查询计划 | 未完成 |
-| 负责人签字的切换、回滚与内容冻结演练 | 未完成 |
-| 依赖许可与安全公告最终复核 | 待负责人确认 |
-| 生产环境发布 | **不得执行** |
-
-生产切换不是本手册的操作步骤；必须在上述闸门通过并获得明确授权后，由负责人按单独评审的切换方案执行。切换前不得修改 `docia.org` DNS、生产 Nginx 或生产数据。
+现有动态站按第 6.2 节发布，升级前备份数据库和媒体。
+发布后按第 7 节核对访客页面、公开 API revision、后台登录和发布流程，记录实际版本与回滚入口。
+首次上线阶段的评审问题与当时状态保留在 [G0 历史记录](poc/g0.md)。
 
 ## 9. 故障排查（运行层）
 
@@ -798,7 +811,7 @@ curl -fsS http://127.0.0.1:8080/api/v1/public/site | wc -c
 
 ## 11. 相关文档
 
-- 当前静态生产站维护：[STATIC-SITE.md](STATIC-SITE.md)
+- 静态模式维护：[STATIC-SITE.md](STATIC-SITE.md)
 - 后台编辑/审核操作：[CMS-EDITOR-GUIDE.md](CMS-EDITOR-GUIDE.md)
 - CMS 数据模型、权限、公开 API、开发与测试：[../server/README.md](../server/README.md)
 - 部署目录与脚本清单：[../infra/README.md](../infra/README.md)

@@ -1,8 +1,8 @@
-# 静态站维护手册（当前生产：docia.org）
+# 历史静态站维护手册
 
-> 适用范围：现在对外提供 `https://docia.org` 的**静态站**。它没有后端、数据库、CMS 或 Node 运行时，Nginx 只提供 `dist/` 里的静态文件。
+> 本手册保留旧静态发布流程和本地文件预览命令，供历史查阅。
 >
-> 动态站（Payload CMS + PostgreSQL + 同源网关）是另一条独立线路，尚未切换生产，见 **[DYNAMIC-SITE.md](DYNAMIC-SITE.md)**。两条线路的内容权威来源不同，**禁止双写**；生产切换前以静态站为准。
+> 当前采用动态站部署，正式发布与回滚见 [动态站运维手册](DYNAMIC-SITE.md)。
 >
 > 最后更新：2026-12-05。生产服务器归属、实际部署目录和线上版本以发布负责人确认为准；迁移记录中“线上与某提交逐字节一致”的说法未在本轮独立核验。
 
@@ -14,7 +14,7 @@
 | 本地预览 | `npm ci && npm run dev` → <http://127.0.0.1:8000> |
 | 校验内容 | `npm run validate:content` |
 | 跑测试 | `npm test`（70 项） |
-| 生成静态站 | `npm run build`（输出 29 个文件到 `dist/`） |
+| 生成静态站 | `npm run build`（输出到 `dist/`） |
 | 发布到服务器 | `./tools/deploy-remote.sh --build`（推荐） |
 | 发布前备份远端 | `ssh ... tar -czf ...` |
 | 回滚 | 恢复发布前备份，或用上一个提交重建 `dist/` 后重新发布 |
@@ -23,9 +23,9 @@
 
 ## 1. 系统范围与边界
 
-- 生产站：`https://docia.org`，Nginx 静态站点。
+- 服务端：Nginx，提供构建好的静态文件。
 - 仓库：<https://github.com/C1audine/docia-lab-homepage>，发布分支 `main`。
-- 产物：`dist/` 已提交到仓库，共 29 个公开文件；服务器提供的就是这份构建产物。
+- 产物：本地或 CI 从待发布源码生成 `dist/`，服务器提供的是同步过去的构建文件。
 - **推送 GitHub 不会自动更新生产站**；PR 合并也只触发校验/构建 CI，不会发布。发布必须由人显式执行第 6 节的任一方式，或在 Actions 里手动触发。
 - 仓库不保存生产凭据。`tools/deploy.env`、SSH 私钥和 Actions Secrets 不得提交。
 - 服务器上只需要 Nginx + `rsync`；不需要 Node、PHP、PostgreSQL 或 Docker。**不要在这台服务器上启动动态站的 Compose 项目。**
@@ -40,7 +40,7 @@ content/ + config/presentation.yaml + assets/
         └─ npm run build
                 │  临时目录构建，成功后才替换
                 ▼
-             dist/  (29 个文件，已提交)
+             dist/  (本地或 CI 生成)
                 │  rsync -a --delete
                 ▼
         Nginx WEBROOT  →  https://docia.org
@@ -61,7 +61,7 @@ content/ + config/presentation.yaml + assets/
 
 ### 3.1 前置条件
 
-- Node.js 20 或更新版本（CI 使用 Node 20）。
+- 本地构建和测试建议使用与 CI 一致的 Node.js 26.15.0。
 - 首次或依赖变化后执行 `npm ci`。
 - 需要 Git 和常规命令行环境；不需要 Docker。
 
@@ -72,7 +72,7 @@ content/ + config/presentation.yaml + assets/
 | `npm ci` | 按 `package-lock.json` 安装依赖 |
 | `npm run validate:content` | 只校验内容，不写文件；有错误时退出码非 0 |
 | `npm run build:content` | 校验并只生成 `dist/site.config.js` |
-| `npm run build` | 校验并生成完整 `dist/`（29 个文件） |
+| `npm run build` | 校验内容，用 Vite 打包 React 访客端并生成完整 `dist/` |
 | `npm run dev` | 构建并启动本地预览，监听变化自动重建 |
 | `npm test` | 内容、BibTeX、Markdown、兼容数据与公开客户端测试 |
 | `npm run test:poc` | CMS 单元测试（属于动态站，见动态手册） |
@@ -138,8 +138,8 @@ git pull --ff-only origin main
 npm ci                     # package-lock.json 有变化时必做
 npm run validate:content   # 期望：0 errors / 11 warnings
 npm test                   # 期望：70/70 通过
-npm run build              # 期望：dist/ 共 29 个文件
-git status --short         # 期望：只有 dist/ 的变更（若内容提交尚未包含构建产物）
+npm run build              # 生成 dist/
+git status --short         # 确认没有意外的源码改动，dist/ 由 Git 忽略
 ```
 
 确认：
@@ -147,12 +147,10 @@ git status --short         # 期望：只有 dist/ 的变更（若内容提交�
 - [ ] 内容校验 0 错误；新增警告已解释或确认。
 - [ ] 测试全部通过。
 - [ ] `dist/` 与当前 `content/` 一致，没有手工改动痕迹。
-- [ ] `git diff` 中的 `dist/` 变化只来自本次内容/代码变化。
+- [ ] 本次构建使用待发布提交的源码及锁定依赖。
 - [ ] 发布方式、目标服务器、`WEBROOT` 已确认，不是误指向其它站点。
 - [ ] 已完成远端站点目录备份（见 7.1）。
 - [ ] 发布窗口和负责人已知晓。
-
-> 仓库约定 `dist/` 跟随发布进入 `main`。若只同步了服务器而没提交构建产物，下次发布或从仓库重建时会出现版本不一致。除非紧急止血，发布提交应包含重建后的 `dist/`。
 
 ## 6. 部署
 
@@ -164,7 +162,7 @@ git status --short         # 期望：只有 dist/ 的变更（若内容提交�
 
 ### 6.2 方式 A：在服务器上直接部署
 
-把仓库放到服务器（`git clone` 或 `rsync` 均可），进入仓库根目录：
+把仓库放到服务器，并同步本地或 CI 生成的 `dist/`，然后进入服务器上的仓库根目录：
 
 ```bash
 sudo ./tools/deploy-server.sh                          # 默认 WEBROOT=/var/www/docia
@@ -230,7 +228,8 @@ cp tools/deploy.env.example tools/deploy.env   # 填真实主机；该文件已 
 | `--dry-run` / `--verbose` | 只打印计划 / 打印实际 ssh、rsync 命令 |
 | `SSH_OPTS` | 追加 ssh 选项 |
 
-> **版本陷阱**：远程脚本默认只在 `dist/` 缺失时构建。内容合并后如果直接 `./tools/deploy-remote.sh`，可能把仓库里旧的 `dist/` 发上线。发布时请显式使用 `--build`，或先本地构建并提交 `dist/` 后再 `--no-build`。
+> **版本陷阱**：远程脚本默认只在 `dist/` 缺失时构建。内容合并后如果直接 `./tools/deploy-remote.sh`，可能发布本地上次的 `dist/`。
+> 发布时请显式使用 `--build`，或在本地执行 `npm run build` 后使用 `--no-build`。
 >
 > **删除风险**：`rsync -a --delete` 会清空 `WEBROOT` 中多余文件，路径写错会造成事故。首次或换目录必须先 `--dry-run`。
 
@@ -321,8 +320,8 @@ npm ci && npm run build
 
 触发：`pull_request` 和 push 到 `main`。三个并行 job：
 
-1. `validate-content`：Node 20 → `npm ci` → 内容校验 → 测试 → 完整构建 → 上传 `dist/` 预览 artifact；
-2. `dynamic-poc-unit-tests`：Node 24.22.3 → CMS 依赖 → CMS 单元测试 → 类型检查；
+1. `validate-content`：Node 26.15.0，依次安装依赖、检查 TypeScript、校验内容、测试、构建前端和 Web 镜像、上传 `dist/` 预览产物。
+2. `dynamic-poc-unit-tests`：Node 26.15.0 → CMS 依赖 → CMS 单元测试 → 类型检查；
 3. `dynamic-poc-postgres-integration`：启动 PostgreSQL 17.12 服务，执行 migration、全量导入、账号初始化、CMS 构建与集成测试。
 
 ### 8.2 手动发布（`deploy.yml`）
@@ -351,7 +350,7 @@ npm ci && npm run build
 | 现象 | 排查与处理 |
 | --- | --- |
 | `npm run build` 失败 | 先看 `validate:content` 的具体文件和字段；失败不会覆盖旧 `dist/`，修复后重试 |
-| 内容已合并但线上没变 | 是否执行了发布？是否用旧 `dist/` 直接 rsync？用 `--build` 重发或提交新 `dist/` |
+| 内容已合并但线上没变 | 是否执行了发布？是否用旧 `dist/` 直接 rsync？用 `--build` 从当前源码重建并发布 |
 | 线上出现旧内容 | 检查发布方式是否跳过构建；核对 `<WEBROOT>.deployed` / `version.json` 和 `git log` |
 | 需要 sudo / 权限不足 | `deploy-server.sh` 需 root/sudo；远端用户需有 sudo 权限（`--bootstrap` 可能通过 `ssh -t` 提示输入密码，不要求免密） |
 | `rsync: command not found` | 服务器脚本会尝试安装；离线机器手动安装，或 `INSTALL_DEPS=0` 并预装 nginx/rsync |
