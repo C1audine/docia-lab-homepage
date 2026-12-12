@@ -189,7 +189,7 @@ schema 错误会给出字段路径、问题说明和“修复”建议（`script
 
 ## 9. 命令
 
-本地推荐 Node.js 26.15.0 LTS。使用 nvm 时，可在仓库根目录运行 `nvm use` 选择 CI 同用的
+本地使用 Node.js 26.15.0 LTS 和 npm 12.2.3。使用 nvm 时，可在仓库根目录运行 `nvm use` 选择 CI 同用的
 `.nvmrc` 版本。根目录的 `package-lock.json` 锁定访客端和内容构建依赖，
 `server/package-lock.json` 锁定 CMS 依赖。
 

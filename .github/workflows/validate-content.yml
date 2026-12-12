@@ -20,6 +20,8 @@ jobs:
         with:
           node-version-file: '.nvmrc'
           cache: npm
+      - name: Set up npm 12.2.3
+        run: npm install --global npm@12.2.3 --registry=https://registry.npmjs.org --no-audit --no-fund
       - name: Install dependencies
         run: npm ci
       - name: Type-check the React frontend
@@ -52,6 +54,8 @@ jobs:
           node-version-file: '.nvmrc'
           cache: npm
           cache-dependency-path: server/package-lock.json
+      - name: Set up npm 12.2.3
+        run: npm install --global npm@12.2.3 --registry=https://registry.npmjs.org --no-audit --no-fund
       - name: Install locked CMS dependencies
         run: npm --prefix server ci
       - name: Run CMS contract and workflow unit tests
@@ -64,7 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17.12-alpine
+        image: postgres:18.7-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
         env:
           POSTGRES_DB: docia_poc
           POSTGRES_USER: docia
@@ -103,6 +107,8 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             server/package-lock.json
+      - name: Set up npm 12.2.3
+        run: npm install --global npm@12.2.3 --registry=https://registry.npmjs.org --no-audit --no-fund
       - name: Install frontend/content tooling
         run: npm ci
       - name: Install locked CMS dependencies

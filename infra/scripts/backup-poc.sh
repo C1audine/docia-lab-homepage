@@ -68,7 +68,7 @@ REVISION=$(${DOCIA_CURL_BIN:-curl} -fsS --max-time 5 "http://127.0.0.1:${CMS_POR
 POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps -q postgres 2>/dev/null | tr -d '[:space:]')
 POSTGRES_IMAGE=$("$DOCKER_BIN" inspect --format '{{.Image}}' "$POSTGRES_CONTAINER" 2>/dev/null || true)
 IMAGE_ID=$("$DOCKER_BIN" image inspect "$POSTGRES_IMAGE" --format '{{index .RepoDigests 0}}' 2>/dev/null || true)
-if [[ -z "$IMAGE_ID" ]]; then IMAGE_ID="postgres:17.12-alpine@${POSTGRES_IMAGE:-unknown}"; fi
+if [[ -z "$IMAGE_ID" ]]; then IMAGE_ID="${POSTGRES_IMAGE:-unknown}"; fi
 CMS_CONTAINER=$("${COMPOSE[@]}" ps -q cms 2>/dev/null | tr -d '[:space:]')
 CMS_IMAGE=$("$DOCKER_BIN" inspect --format '{{.Image}}' "$CMS_CONTAINER" 2>/dev/null || true)
 if git -C "$REPO_DIR" diff --quiet HEAD --; then TREE_STATE=clean; else TREE_STATE=dirty-uncommitted; fi

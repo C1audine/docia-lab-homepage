@@ -12,6 +12,7 @@ import { People } from './collections/People.ts'
 import { Publications } from './collections/Publications.ts'
 import { ResearchAreas } from './collections/ResearchAreas.ts'
 import { Users } from './collections/Users.ts'
+import { enableBulkPublish } from './endpoints/bulk-publish.ts'
 import { workflowEndpoint } from './endpoints/workflow.ts'
 import { HomeSettings } from './globals/HomeSettings.ts'
 import { PublicSnapshot } from './globals/PublicSnapshot.ts'
@@ -44,4 +45,4 @@ export default buildConfig({
   typescript: { outputFile: path.resolve(dirname, 'generated/payload-types.ts') },
   graphQL: { disable: true },
   upload: { limits: { fileSize: 10 * 1024 * 1024 } },
-})
+}).then(enableBulkPublish)

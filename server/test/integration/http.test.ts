@@ -382,15 +382,6 @@ test('真实 PostgreSQL CMS：权限、版本、草稿隔离、撤回、审计�
       'media submit',
     )).status, 200)
     const submittedMediaVersion = await latestVersionId(publisherToken, 'media', mediaId)
-    const publishedMedia = await workflow(
-      publisherToken,
-      'publish',
-      { kind: 'collection', slug: 'media', id: String(mediaId) },
-      submittedMediaVersion,
-      'media publish',
-    )
-    assert.equal(publishedMedia.status, 200, JSON.stringify(publishedMedia.body))
-
     const mediaSlug = `it-media-${suffix}`
     const person = await api('/api/people?draft=true', {
       method: 'POST',
@@ -416,6 +407,24 @@ test('真实 PostgreSQL CMS：权限、版本、草稿隔离、撤回、审计�
       'media person submit',
     )).status, 200)
     const submittedPersonVersion = await latestVersionId(publisherToken, 'people', personId)
+    // 人员审核应能定位到尚未发布的头像，发布头像后可直接重试原版本。
+    const blocked = await workflow(publisherToken, 'publish',
+      { kind: 'collection', slug: 'people', id: String(personId) }, submittedPersonVersion, '检查头像')
+    assert.equal(blocked.status, 409)
+    assert.equal(blocked.body.error.code, 'UNPUBLISHED_RELATION')
+    assert.deepEqual(blocked.body.error.relations, [{
+      collection: 'media', id: String(mediaId), label: '头像 #' + mediaId + ' · ' + created.doc.filename,
+    }])
+
+    const publishedMedia = await workflow(
+      publisherToken,
+      'publish',
+      { kind: 'collection', slug: 'media', id: String(mediaId) },
+      submittedMediaVersion,
+      'media publish',
+    )
+    assert.equal(publishedMedia.status, 200, JSON.stringify(publishedMedia.body))
+
     const publishedPerson = await workflow(
       publisherToken,
       'publish',
@@ -469,4 +478,118 @@ test('真实 PostgreSQL CMS：权限、版本、草稿隔离、撤回、审计�
     const site = await publicSite()
     assert.equal(site.data.people.some((person: any) => person.id === slug), false)
   })
+})
+
+test('管理员通过列表批量发布草稿和待审核人员，仅处理勾选项', async () => {
+  const admin = await login(adminCredentials.email, adminCredentials.password)
+  const editor = await login(editorCredentials.email, editorCredentials.password)
+  const publisher = await login(publisherCredentials.email, publisherCredentials.password)
+  const ids: number[] = []
+  for (let i = 0; i < 11; i++) {
+    const result = await api('/api/people?draft=true', {
+      method: 'POST', token: editor,
+      body: { slug: 'bulk-' + randomUUID(), name: { en: 'Bulk ' + i }, role: 'phd', _status: 'draft' },
+    })
+    assert.equal(result.status, 201, JSON.stringify(result.body))
+    ids.push(result.body.doc.id)
+  }
+  const id = String(ids[0])
+  const submitted = await workflow(editor, 'submit', { kind: 'collection', slug: 'people', id },
+    await latestVersionId(editor, 'people', id), '测试待审核版本')
+  assert.equal(submitted.status, 200)
+  // 与 Payload 列表 Publish 按钮的查询参数和请求体保持一致。
+  const query = new URLSearchParams({ 'where[and][0][_status][not_equals]': 'published', draft: 'true' })
+  ids.slice(0, 10).forEach((value, i) => query.set('where[and][1][id][in][' + i + ']', String(value)))
+  const publish = (token: string) => api('/api/people?' + query, {
+    method: 'PATCH', token, body: { _status: 'published' },
+  })
+  const denied = await publish(editor)
+  assert.equal(denied.status, 403)
+  assert.deepEqual(denied.body.docs, [])
+  assert.equal((await publish(publisher)).status, 403)
+  const before = await publicRevision()
+  // 未勾选任何记录时，序列化空 ID 数组可能只留下 Payload 自动添加的状态条件。
+  for (const where of [{ and: [{ _status: { not_equals: 'published' } }] }, { id: { in: [] } }, { and: [] }]) {
+    const empty = await api('/api/people?draft=true&where=' + encodeURIComponent(JSON.stringify(where)), {
+      method: 'PATCH', token: admin, body: { _status: 'published' },
+    })
+    assert.equal(empty.status, 400, JSON.stringify(empty.body))
+    assert.deepEqual(empty.body.docs, [])
+  }
+  assert.equal(await publicRevision(), before)
+  const result = await publish(admin)
+  assert.equal(result.status, 200, JSON.stringify(result.body))
+  assert.deepEqual(new Set(result.body.docs.map((doc: { id: number }) => doc.id)), new Set(ids.slice(0, 10)))
+  assert.equal(await publicRevision(), before + 10)
+  assert.deepEqual((await publish(admin)).body.docs, [])
+  assert.equal((await api('/api/people/' + ids[10] + '?draft=true', { token: admin })).body._status, 'draft')
+})
+
+test('跨页全选保留搜索范围，不能绕过其他用户的编辑锁', async () => {
+  const admin = await login(adminCredentials.email, adminCredentials.password)
+  const editor = await login(editorCredentials.email, editorCredentials.password)
+  const user = (await api('/api/users/me', { token: editor })).body.user
+  const slug = 'locked-' + randomUUID()
+  const created = await api('/api/people?draft=true', {
+    method: 'POST', token: editor,
+    body: { slug, name: { en: 'Locked draft' }, role: 'phd', _status: 'draft' },
+  })
+  assert.equal(created.status, 201)
+  const id = created.body.doc.id
+  const lock = await api('/api/payload-locked-documents', {
+    method: 'POST', token: editor,
+    body: { document: { relationTo: 'people', value: id }, user: { relationTo: 'users', value: user.id } },
+  })
+  assert.equal(lock.status, 201, JSON.stringify(lock.body))
+  const removeLock = '/api/payload-locked-documents/' + lock.body.doc.id
+  const query = new URLSearchParams({
+    draft: 'true',
+    'where[and][0][_status][not_equals]': 'published',
+    'where[and][1][or][0][slug][like]': slug,
+    'where[and][2][id][not_equals]': '',
+  })
+  const publish = () => api('/api/people?' + query, {
+    method: 'PATCH', token: admin, body: { _status: 'published' },
+  })
+  const before = await publicRevision()
+  try {
+    const blocked = await publish()
+    assert.equal(blocked.status, 423, JSON.stringify(blocked.body))
+    assert.deepEqual(blocked.body.docs, [])
+    assert.equal(await publicRevision(), before)
+    assert.equal((await api('/api/people/' + id + '?draft=true', { token: admin })).body.review.state, 'draft')
+  } finally {
+    assert.equal((await api(removeLock, { method: 'DELETE', token: editor })).status, 200)
+  }
+  const retried = await publish()
+  assert.equal(retried.status, 200, JSON.stringify(retried.body))
+  assert.deepEqual(retried.body.docs, [{ id }])
+  assert.equal(await publicRevision(), before + 1)
+})
+
+test('批量发布遇到未来新闻时回滚整个批次和公开快照', async () => {
+  const token = await login(adminCredentials.email, adminCredentials.password)
+  const ids: number[] = []
+  for (const year of [2099, 2020]) {
+    const result = await api('/api/news?draft=true', {
+      method: 'POST', token,
+      body: {
+        slug: 'bulk-' + randomUUID(), eventDate: year + '-01-01T00:00:00.000Z',
+        title: { en: 'Rollback test' }, body: { en: 'Test' }, _status: 'draft',
+      },
+    })
+    assert.equal(result.status, 201)
+    ids.push(result.body.doc.id)
+  }
+  const before = await publicRevision()
+  const query = new URLSearchParams({ draft: 'true', 'where[id][in]': ids.join(',') })
+  const result = await api('/api/news?' + query, { method: 'PATCH', token, body: { _status: 'published' } })
+  assert.equal(result.status, 409, JSON.stringify(result.body))
+  assert.deepEqual(result.body.docs, [])
+  assert.match(result.body.errors[0].message, /尚未到发布时间/)
+  assert.equal(await publicRevision(), before)
+  for (const id of ids) {
+    const doc = await api('/api/news/' + id + '?draft=true', { token })
+    assert.equal(doc.body.review.state, 'draft')
+  }
 })

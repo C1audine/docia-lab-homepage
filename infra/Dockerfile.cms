@@ -1,51 +1,54 @@
 # syntax=docker/dockerfile:1.7
 # Isolated DOCIA CMS image. Build context is the repository root so the shared
 # public contract is available to Next, matching the documented source layout.
-FROM node:26.15.0-bookworm-slim AS dependencies
+FROM node:26.15.0-bookworm-slim AS node_base
+RUN --mount=type=cache,target=/root/.npm npm install --global npm@12.2.3 --registry=https://registry.npmjs.org --no-audit --no-fund
+
+FROM node_base AS dependencies
 WORKDIR /app/server
 COPY server/package.json server/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no-fund
 
-FROM dependencies AS build
+FROM dependencies AS source
 WORKDIR /app
 COPY shared ./shared
-COPY server ./server
+COPY server/src ./server/src
+COPY server/next.config.ts server/tsconfig.json server/next-env.d.ts ./server/
+
+FROM source AS build
 ENV NODE_ENV=production
 # Config validation requires parseable values during build. These are throwaway
 # build-only values; no database connection is opened for force-dynamic routes.
 ENV DATABASE_URL=postgres://build:build@127.0.0.1:1/build_only
 ENV PAYLOAD_SECRET=build-only-secret-at-least-32-characters-long
-RUN npm --prefix server run build
+RUN --mount=type=cache,target=/app/server/.next/cache npm --prefix server run build
 
-FROM node:26.15.0-bookworm-slim AS runtime
+# 复用源码和依赖层，只追加编译结果。构建时的临时数据库参数不会进入运行环境。
+FROM source AS runtime
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-WORKDIR /app
-COPY --from=dependencies /app/server/node_modules ./server/node_modules
-COPY --from=build /app/server ./server
-COPY --from=build /app/shared ./shared
-RUN mkdir -p /data/media && chown -R node:node /app /data
+COPY --from=build --chown=node:node /app/server/.next ./server/.next
+COPY server/scripts ./server/scripts
+RUN mkdir -p /data/media && chown node:node /data/media
 USER node
 WORKDIR /app/server
 EXPOSE 3000
-CMD ["sh", "-c", "npm run migrate && npm run bootstrap:users && npm start"]
+CMD ["sh", "-c", "npm run migrate && { [ \"$DOCIA_PRESERVE_USERS\" = 1 ] || npm run bootstrap:users; } && exec npm start"]
 
 # One-shot legacy importer. Build dependencies inside the image so a deployment
 # host needs only Docker and a source checkout, not a host Node/npm install.
-FROM node:26.15.0-bookworm-slim AS importer
+FROM dependencies AS importer
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --omit=dev --no-audit --no-fund
 COPY scripts ./scripts
 COPY schemas ./schemas
 COPY config ./config
 COPY content ./content
 COPY assets ./assets
 COPY shared ./shared
-COPY --from=dependencies /app/server/node_modules ./server/node_modules
-COPY server/package.json server/package-lock.json ./server/
 COPY server/src ./server/src
 COPY server/scripts ./server/scripts
 COPY server/seed ./server/seed

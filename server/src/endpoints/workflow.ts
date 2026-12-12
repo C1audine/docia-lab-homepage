@@ -33,7 +33,7 @@ export const workflowEndpoint: Endpoint = {
       return Response.json(result, { status: 200, headers: { 'Cache-Control': 'no-store' } })
     } catch (error) {
       if (error instanceof WorkflowError) {
-        return errorResponse(error.status, error.code, error.message)
+        return errorResponse(error.status, error.code, error.message, error.relations)
       }
       req.payload.logger.error('Workflow operation failed; transaction rolled back')
       return errorResponse(500, 'WORKFLOW_FAILED', '操作失败，未更改公开快照')
@@ -60,9 +60,9 @@ function parseTarget(value: unknown): WorkflowTarget {
   throw new WorkflowError(400, 'INVALID_TARGET', 'Invalid target kind')
 }
 
-function errorResponse(status: number, code: string, message: string): Response {
+function errorResponse(status: number, code: string, message: string, relations?: WorkflowError['relations']): Response {
   return Response.json(
-    { error: { code, message } },
+    { error: { code, message, relations } },
     { status, headers: { 'Cache-Control': 'no-store' } },
   )
 }

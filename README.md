@@ -12,6 +12,15 @@
 日常内容经 CMS 审核发布，已打开的可见页面每 60 秒检查更新。
 仓库中的 `content/` 用于本地预览和空库首次导入。部署及运维流程见 [动态站手册](docs/DYNAMIC-SITE.md)。
 
+**已有 Docker 站点升级**　保留当前 `infra/.env` 和项目名，执行以下命令。首次从 PostgreSQL 17 升级时会短暂停服。
+脚本会在新卷恢复、核对并切换到 18.7，保留旧卷。请勿直接替换镜像或执行 `down -v`。
+详见[升级与故障处理](docs/DYNAMIC-SITE.md#62-启停与升级)。
+
+```bash
+git pull --ff-only
+sudo ./tools/deploy-dynamic.sh
+```
+
 ## 快速开始
 
 ### 访客端：本地预览与构建
@@ -19,6 +28,7 @@
 本地构建和测试建议使用与 CI 一致的 Node.js 26.15.0 LTS。预览默认使用仓库中的内容，用同源代理连接本地 CMS 的方式见 [开发者指南](docs/DEVELOPER-GUIDE.md)。
 
 使用 nvm 时，在项目根目录运行 `nvm use` 即可选择 `.nvmrc` 指定的版本。首次使用可先运行 `nvm install`。
+前后端均使用 npm 12.2.3，可用 `npm install -g npm@12.2.3` 安装。
 
 ```bash
 npm ci
@@ -201,8 +211,8 @@ docs/               维护手册、内容指南、开发者指南、验收与迁
 ## 环境与依赖
 
 - 访客端：React `19.3.1`、TypeScript `7.0.2`、Vite `8.4.2`。
-- CMS：Next.js `16.5.1`、Payload `3.96.0`、React `19.3.1`、TypeScript `7.0.2`。数据库镜像为 PostgreSQL `17.12`。
-- 根项目支持 Node.js `^22.18.0 || >=24.0.0`，CMS 支持 `^24.22.3 || >=26.13.1`。
+- CMS：Next.js `16.5.1`、Payload `3.96.0`、React `19.3.1`、TypeScript `7.0.2`。数据库镜像为 PostgreSQL `18.7`。
+- 前端与 CMS 统一使用 Node.js `26.15.0` 和 npm `12.2.3`。
   CI 与 Docker 固定使用 [Node.js 26.15.0 LTS](https://nodejs.org/en/blog/release/v26.15.0)。
   在根目录和 `server/` 分别运行 `npm ci` 可按各自的锁文件安装依赖。
 - 动态站：Docker Engine + Compose v2；服务器部署由脚本安装，宿主机不需要 Node。

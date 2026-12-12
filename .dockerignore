@@ -20,3 +20,7 @@ tools/deploy.env
 test
 docs
 *.log
+
+**/*.tsbuildinfo
+server/test
+server/seed/migration-report.json
