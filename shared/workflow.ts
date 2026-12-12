@@ -86,12 +86,21 @@ export function isNewsPublicAt(
   return true
 }
 
+export type UnpublishedRelation = {
+  collection: 'people' | 'publications' | 'research-areas' | 'media'
+  id: string
+  label: string
+}
+
 export class WorkflowError extends Error {
   status: number
   code: string
 
-  constructor(status: number, code: string, message: string) {
+  relations?: UnpublishedRelation[]
+
+  constructor(status: number, code: string, message: string, relations?: UnpublishedRelation[]) {
     super(message)
+    this.relations = relations
     this.name = 'WorkflowError'
     this.status = status
     this.code = code

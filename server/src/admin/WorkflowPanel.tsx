@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import type { UnpublishedRelation } from '../../../shared/workflow.ts'
 
 type ReviewState = 'draft' | 'inReview' | 'published' | 'withdrawn'
 type Role = 'editor' | 'publisher' | 'admin'
@@ -21,6 +22,7 @@ export function WorkflowPanel() {
   const [version, setVersion] = useState<any>(null)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
+  const [relations, setRelations] = useState<UnpublishedRelation[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState('')
 
@@ -29,6 +31,7 @@ export function WorkflowPanel() {
   }, [])
 
   async function load() {
+    setRelations([])
     try {
       const parsed = parseTarget()
       if (!parsed) return
@@ -49,6 +52,7 @@ export function WorkflowPanel() {
   }
 
   async function act(action: 'submit' | 'publish' | 'withdraw') {
+    setRelations([])
     if (!target) return
     const versionId = version?.id == null ? '' : String(version.id)
     if (!versionId) {
@@ -72,6 +76,9 @@ export function WorkflowPanel() {
       })
       const body = await response.json().catch(() => ({}))
       if (!response.ok) {
+        if (body?.error?.code === 'UNPUBLISHED_RELATION' && Array.isArray(body.error.relations)) {
+          setRelations(body.error.relations)
+        }
         throw new Error(body?.error?.message || `操作失败（HTTP ${response.status}）`)
       }
       setMessage(action === 'submit' ? '已提交审核，等待发布者处理。' : action === 'publish' ? '发布成功，公开快照已更新。' : '已撤回。')
@@ -137,7 +144,23 @@ export function WorkflowPanel() {
         {state === 'published' && !canPublish && <span>已发布。修改会保存为新草稿，旧公开版本保持不变。</span>}
       </div>
       {message && <p className="docia-workflow__message">{message}</p>}
-      {error && <p className="docia-workflow__error">{error}</p>}
+      {error && (
+        <div className="docia-workflow__error" role="alert">
+          {error}
+          {/* 在新标签页审核关联内容，保留当前记录和已填写的操作说明。 */}
+          {relations.map(({ collection, id, label }) => (
+            <a
+              key={collection + '/' + id}
+              className="docia-workflow__relation"
+              href={`/admin/collections/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {label} ↗
+            </a>
+          ))}
+        </div>
+      )}
     </section>
   )
 }

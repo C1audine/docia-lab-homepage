@@ -7,6 +7,7 @@ import {
   isNewsPublicAt,
   WorkflowError,
   type ReviewState,
+  type UnpublishedRelation,
   type WorkflowAction,
   type WORKFLOW_COLLECTIONS,
   type WORKFLOW_GLOBALS,
@@ -190,6 +191,8 @@ function updateTarget(
       draft,
       depth: 0,
       overrideAccess: false,
+      // 跨页全选的查询可能命中其他人正在编辑的记录，批量操作须遵守其编辑锁。
+      overrideLock: req.context?.dociaBulkPublish !== true,
       req,
     })
   }
@@ -217,38 +220,62 @@ async function validatePublishable(
   target: WorkflowTarget,
   version: Record<string, any>,
 ): Promise<void> {
+  // 同一记录可能同时出现在多个字段（例如论文作者与关联成员），只检查和展示一次。
+  const pending: UnpublishedRelation[] = []
+  const checked = new Set<string>()
+  async function check(collection: UnpublishedRelation['collection'], relations: unknown, field: string) {
+    if (!Array.isArray(relations)) return
+    for (const relation of relations) {
+      const id = String(relation?.id ?? relation)
+      const key = collection + '/' + id
+      if (checked.has(key)) continue
+      checked.add(key)
+      // 沿用已发布基线判断，已公开记录存在更新草稿时不应阻止引用。
+      const doc = await req.payload!.findByID({
+        collection, id, draft: false, depth: 0, overrideAccess: false, req,
+      }) as Record<string, any>
+      if (doc._status === 'published' && doc.review?.state === 'published') continue
+      const title = doc.filename || doc.name?.zh || doc.name?.en ||
+        (typeof doc.title === 'string' ? doc.title : doc.title?.zh || doc.title?.en) || doc.citationKey || doc.slug
+      pending.push({ collection, id, label: field + ' #' + id + (title ? ' · ' + title : '') })
+    }
+  }
+
   if (target.kind === 'collection' && target.slug === 'news') {
     const eventDate = String(version.eventDate || '').slice(0, 10)
     if (!isNewsPublicAt({ eventDate, publishAt: version.publishAt }, new Date())) {
       throw new WorkflowError(409, 'NEWS_NOT_YET_PUBLIC', 'Future event dates and publishAt values cannot be published')
     }
-    await requirePublishedRelations(req, 'publications', version.relatedPublications)
-    await requirePublishedRelations(req, 'media', version.image ? [version.image] : [])
+    await check('publications', version.relatedPublications, '关联论文')
+    await check('media', version.image ? [version.image] : [], '新闻图片')
   }
   if (target.kind === 'collection' && target.slug === 'people') {
-    await requirePublishedRelations(req, 'media', version.photo ? [version.photo] : [])
+    await check('media', version.photo ? [version.photo] : [], '头像')
   }
   if (target.kind === 'collection' && target.slug === 'publications') {
-    await requirePublishedRelations(req, 'people', version.relatedMembers)
-    await requirePublishedRelations(req, 'people', (version.authors || []).map((author: Record<string, unknown>) => author.member).filter(Boolean))
-    await requirePublishedRelations(req, 'research-areas', version.relatedResearch)
+    await check('people', version.relatedMembers, '关联成员')
+    await check('people', (version.authors || []).map((author: Record<string, unknown>) => author.member).filter(Boolean), '论文作者')
+    await check('research-areas', version.relatedResearch, '研究方向')
   }
   if (target.kind === 'collection' && target.slug === 'research-areas') {
-    await requirePublishedRelations(req, 'publications', version.relatedPublications)
-    await requirePublishedRelations(req, 'media', version.image ? [version.image] : [])
+    await check('publications', version.relatedPublications, '关联论文')
+    await check('media', version.image ? [version.image] : [], '研究方向图片')
   }
   if (target.kind === 'collection' && target.slug === 'honors') {
-    await requirePublishedRelations(req, 'people', version.recipients)
-    await requirePublishedRelations(req, 'publications', version.relatedPublication ? [version.relatedPublication] : [])
-    await requirePublishedRelations(req, 'media', version.image ? [version.image] : [])
+    await check('people', version.recipients, '获奖人员')
+    await check('publications', version.relatedPublication ? [version.relatedPublication] : [], '关联论文')
+    await check('media', version.image ? [version.image] : [], '荣誉图片')
   }
   if (target.kind === 'collection' && target.slug === 'gallery-albums') {
-    await requirePublishedRelations(req, 'media', version.cover ? [version.cover] : [])
-    await requirePublishedRelations(
-      req,
+    await check('media', version.cover ? [version.cover] : [], '相册封面')
+    await check(
       'media',
       (version.photos || []).map((photo: Record<string, unknown>) => photo.image).filter(Boolean),
+      '相册图片',
     )
+  }
+  if (pending.length) {
+    throw new WorkflowError(409, 'UNPUBLISHED_RELATION', '请先发布以下关联记录，再回来重试。', pending)
   }
   if (target.kind === 'global' && target.slug === 'recruitment') {
     const confirmedAt = dateOnlyDate(version.lastConfirmedAt)
@@ -261,26 +288,4 @@ async function validatePublishable(
 function dateOnlyDate(value: unknown): string {
   const text = String(value || '')
   return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : ''
-}
-
-async function requirePublishedRelations(
-  req: Partial<PayloadRequest>,
-  collection: 'people' | 'publications' | 'research-areas' | 'media',
-  relations: unknown,
-): Promise<void> {
-  const ids = Array.isArray(relations) ? relations : []
-  for (const relation of ids) {
-    const id = typeof relation === 'object' && relation && 'id' in relation ? relation.id : relation
-    const doc = await req.payload!.findByID({
-      collection,
-      id: String(id),
-      draft: false,
-      depth: 0,
-      overrideAccess: false,
-      req,
-    }) as Record<string, any>
-    if (doc._status !== 'published' || doc.review?.state !== 'published') {
-      throw new WorkflowError(409, 'UNPUBLISHED_RELATION', 'A referenced record is not published')
-    }
-  }
 }
